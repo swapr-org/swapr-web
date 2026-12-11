@@ -1,8 +1,10 @@
 import { NavLink, Outlet } from 'react-router';
+import { useAuth } from './auth';
 import { useConfig } from './config';
 
 export default function Shell() {
   const { environment } = useConfig();
+  const { status, signOut } = useAuth();
 
   return (
     <div className="shell">
@@ -14,7 +16,15 @@ export default function Shell() {
           </span>
         )}
         <nav className="nav">
-          <NavLink to="/">Home</NavLink>
+          {status === 'signedIn' && (
+            <>
+              <NavLink to="/">Home</NavLink>
+              <NavLink to="/profile">Profile</NavLink>
+              <button type="button" className="link-button" onClick={() => void signOut()}>
+                Sign out
+              </button>
+            </>
+          )}
         </nav>
       </header>
       <main className="content">
