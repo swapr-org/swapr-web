@@ -40,6 +40,23 @@ The app loads `/config.json` from its own origin before it renders anything. The
 
 Code reads the loaded config with the `useConfig` hook from `src/config.tsx`.
 
+## Sign-in and profile
+
+Sign-in uses Supabase Auth through `@supabase/supabase-js`, created from `supabaseUrl` and `supabaseAnonKey`. The client keeps the session in localStorage and refreshes the access token itself, so a user stays signed in across reloads. Every call to `user-service` sends `Authorization: Bearer <access token>`, and a 401 signs the user out.
+
+| Path | Who | Notes |
+|---|---|---|
+| `/sign-in`, `/sign-up` | Signed-out visitors | A signed-in user is sent to `/`. |
+| `/profile` | Signed-in users | Reachable with an incomplete profile. |
+| `/` and any other path | Signed-in users with a complete profile | Unknown paths show "Page not found". |
+
+A signed-out visitor on any other path is sent to `/sign-in`. After signing up or signing in, the app goes to `/`. A profile is complete once it has a display name and a city; until then every path except `/profile` sends the user to `/profile`. There they type at least 2 letters of their city, pick it from the matches, set a search radius from 1 to 100 km and save. The first save goes to Home; later saves show "Saved".
+
+### Settings the app relies on
+
+- **Supabase**, in each project, under Authentication → Sign In / Providers: **Confirm email** is off, so sign-up signs the user in at once, and **Allow new users to sign up** is on.
+- **`user-service`**: its `CORS_ALLOWED_ORIGINS` includes the app's origin in each environment: `http://localhost:5173` locally, and the `swapr-web-qa.pages.dev` and `swapr-web-prod.pages.dev` URLs in QA and prod.
+
 ## Pipeline
 
 The `pipeline` workflow in `.github/workflows/pipeline.yml` has three jobs:
