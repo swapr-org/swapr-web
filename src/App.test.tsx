@@ -331,6 +331,22 @@ describe('Signed-in user', () => {
     expect(supabase.auth.signOut).toHaveBeenCalledOnce();
   });
 
+  it('is signed out when user-service answers 401 even if Supabase cannot be reached', async () => {
+    supabase.auth.signOut.mockImplementation(async (options?: { scope?: string }) => {
+      if (options?.scope !== 'local') {
+        return { error: { message: 'Failed to fetch' } };
+      }
+      supabase.emit('SIGNED_OUT', null);
+      return { error: null };
+    });
+    signedInAtBoot();
+    stubServer({ 'GET /v1/users/me': () => json({ title: 'Unauthorized' }, 401) });
+
+    renderAt('/');
+
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
+  });
+
   it.each(['/sign-in', '/sign-up'])('is redirected from %s to Home', async (path) => {
     signedInAtBoot();
     stubServer({ 'GET /v1/users/me': () => json(completeProfile) });

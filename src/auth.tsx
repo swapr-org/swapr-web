@@ -38,7 +38,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     accessToken: session?.access_token ?? null,
     signUp: async (email, password) => (await client.auth.signUp({ email, password })).error?.message,
     signIn: async (email, password) => (await client.auth.signInWithPassword({ email, password })).error?.message,
-    signOut: async () => (await client.auth.signOut()).error?.message,
+    signOut: async () => (await client.auth.signOut({ scope: 'local' })).error?.message,
   };
 
   return <AuthContext.Provider value={auth}>{children}</AuthContext.Provider>;
