@@ -53,3 +53,11 @@ export function CompleteProfileOnly() {
   }
   return <Outlet />;
 }
+
+export function OnboardedOnly() {
+  const { profile } = useLoadedProfile();
+  if (!profile.onboarded) {
+    return <Navigate to="/onboarding" replace />;
+  }
+  return <Outlet />;
+}

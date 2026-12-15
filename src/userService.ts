@@ -13,6 +13,14 @@ export interface Profile {
   displayName: string | null;
   radiusKm: number;
   city: City | null;
+  onboarded: boolean;
+}
+
+export interface CategoryNode {
+  id: string;
+  name: string;
+  leaf: boolean;
+  children: CategoryNode[];
 }
 
 export interface ProfileUpdate {
@@ -82,6 +90,18 @@ export function searchCities(baseUrl: string, accessToken: string, query: string
   return request(baseUrl, accessToken, `/v1/cities?query=${encodeURIComponent(query)}`);
 }
 
+export function getTaxonomy(baseUrl: string, accessToken: string): Promise<CategoryNode[]> {
+  return request(baseUrl, accessToken, '/v1/taxonomy');
+}
+
+export function replaceInterests(
+  baseUrl: string,
+  accessToken: string,
+  categoryIds: string[],
+): Promise<{ categoryIds: string[] }> {
+  return request(baseUrl, accessToken, '/v1/users/me/interests', 'PUT', { categoryIds });
+}
+
 export function isUnauthorized(error: unknown): boolean {
   return error instanceof UserServiceError && error.kind === 'unauthorized';
 }
@@ -104,6 +124,8 @@ export function useUserService() {
   return {
     getProfile: () => call(getProfile),
     updateProfile: (update: ProfileUpdate) => call((baseUrl, token) => updateProfile(baseUrl, token, update)),
+    getTaxonomy: () => call(getTaxonomy),
+    replaceInterests: (categoryIds: string[]) => call((baseUrl, token) => replaceInterests(baseUrl, token, categoryIds)),
     searchCities: (query: string) => call((baseUrl, token) => searchCities(baseUrl, token, query)),
   };
 }

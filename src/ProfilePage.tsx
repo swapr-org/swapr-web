@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { isComplete, useLoadedProfile } from './profile';
 import { isUnauthorized, UserServiceError, useUserService, type City } from './userService';
 
@@ -188,6 +188,7 @@ export default function ProfilePage() {
         </button>
         {saved && <p role="status">Saved</p>}
       </form>
+      <Link to="/onboarding">Redo interests questionnaire</Link>
     </div>
   );
 }

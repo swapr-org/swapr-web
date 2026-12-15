@@ -2,9 +2,10 @@ import { useEffect, useState } from 'react';
 import { BrowserRouter, Route, Routes } from 'react-router';
 import { AuthProvider } from './auth';
 import { ConfigProvider, loadConfig, type AppConfig } from './config';
-import { CompleteProfileOnly, ProfileLoaded, SignedInOnly, SignedOutOnly } from './guards';
+import { CompleteProfileOnly, OnboardedOnly, ProfileLoaded, SignedInOnly, SignedOutOnly } from './guards';
 import { SignInPage, SignUpPage } from './authPages';
 import { ConfigError, HomePage, NotFoundPage } from './pages';
+import Questionnaire from './Questionnaire';
 import ProfilePage from './ProfilePage';
 import { ProfileProvider } from './profile';
 import Shell from './Shell';
@@ -38,10 +39,13 @@ export default function App() {
                 </Route>
                 <Route element={<SignedInOnly />}>
                   <Route element={<ProfileLoaded />}>
-                    <Route path="profile" element={<ProfilePage />} />
-                    <Route element={<CompleteProfileOnly />}>
-                      <Route index element={<HomePage />} />
-                      <Route path="*" element={<NotFoundPage />} />
+                    <Route path="onboarding" element={<Questionnaire />} />
+                    <Route element={<OnboardedOnly />}>
+                      <Route path="profile" element={<ProfilePage />} />
+                      <Route element={<CompleteProfileOnly />}>
+                        <Route index element={<HomePage />} />
+                        <Route path="*" element={<NotFoundPage />} />
+                      </Route>
                     </Route>
                   </Route>
                 </Route>
