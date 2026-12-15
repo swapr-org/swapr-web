@@ -77,7 +77,7 @@ export default function Questionnaire() {
   );
   const lastRound = roundIndex === rounds.length - 1;
   const nextLevel = childGroups(level, selected);
-  const finishing = lastRound && nextLevel.length === 0;
+  const finishing = levelIndex > 0 && lastRound && nextLevel.length === 0;
   const rootsMissing = levelIndex === 0 && !level.some((group) => group.nodes.some((n) => selected.has(n.id)));
 
   function toggle(id: string) {

@@ -56,7 +56,7 @@ const taxonomy = [
     node('comics', 'Comics'),
   ]),
   node('sports', 'Sports', [node('cycling', 'Cycling', [node('road-bikes', 'Road bikes')])]),
-  node('garden', 'Garden'),
+  node('garden', 'Garden', [node('tools', 'Tools')]),
 ];
 
 type Handler = (init?: RequestInit) => Response | Promise<Response>;
@@ -165,7 +165,7 @@ describe('questionnaire levels', () => {
   it('disables the root round until a topic is picked, then lets later rounds advance with nothing picked', async () => {
     renderAt('/onboarding');
 
-    const next = await screen.findByRole('button', { name: 'Finish' });
+    const next = await screen.findByRole('button', { name: 'Next' });
     expect(next).toBeDisabled();
     expect(screen.getByText('Pick at least one topic')).toBeInTheDocument();
 
@@ -181,13 +181,18 @@ describe('questionnaire levels', () => {
   it('labels the button Next or Finish by what the current selections lead to', async () => {
     renderAt('/onboarding');
 
-    await pick('Garden');
+    await pick('Books');
+    await advance();
+    expect(await bubble('Comics')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Finish' })).toBeInTheDocument();
 
-    await pick('Electronics');
+    await pick('Comics');
+    expect(screen.getByRole('button', { name: 'Finish' })).toBeInTheDocument();
+
+    await pick('Fiction');
     expect(screen.getByRole('button', { name: 'Next' })).toBeInTheDocument();
 
-    await pick('Electronics');
+    await pick('Fiction');
     expect(screen.getByRole('button', { name: 'Finish' })).toBeInTheDocument();
   });
 
@@ -248,6 +253,7 @@ describe('finishing', () => {
     renderAt('/');
 
     await pick('Garden');
+    await advance();
     await advance('Finish');
 
     expect(await screen.findByRole('heading', { name: 'Profile' })).toBeInTheDocument();
@@ -261,21 +267,23 @@ describe('finishing', () => {
       'GET /v1/taxonomy': () => json(taxonomy),
       'PUT /v1/users/me/interests': () => {
         attempts++;
-        return attempts === 1 ? json({}, 500) : json({ categoryIds: ['garden'] });
+        return attempts === 1 ? json({}, 500) : json({ categoryIds: ['garden', 'tools'] });
       },
     });
     renderAt('/onboarding');
 
     await pick('Garden');
+    await advance();
+    await pick('Tools');
     await advance('Finish');
 
     expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't save your interests. Try again.");
-    expect(screen.getByRole('button', { name: 'Garden' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Tools' })).toHaveAttribute('aria-pressed', 'true');
 
     await advance('Finish');
 
     expect(await screen.findByRole('heading', { name: 'Home' })).toBeInTheDocument();
-    expect(savedPayload(1)).toEqual({ categoryIds: ['garden'] });
+    expect(savedPayload(1).categoryIds.toSorted()).toEqual(['garden', 'tools']);
   });
 });
 
