@@ -39,7 +39,9 @@ export default function Questionnaire() {
     let active = true;
     load().then(
       (roots) => {
-        if (active) {
+        if (active && roots.length === 0) {
+          setTaxonomy({ status: 'failed' });
+        } else if (active) {
           setLevel([{ parent: null, nodes: roots }]);
           setTaxonomy({ status: 'loaded', roots });
         }

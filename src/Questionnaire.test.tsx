@@ -306,6 +306,14 @@ describe('loading the taxonomy', () => {
     expect(await bubble('Electronics')).toBeInTheDocument();
     expect(screen.queryByText("Couldn't load categories")).not.toBeInTheDocument();
   });
+
+  it('treats an empty taxonomy as a load failure', async () => {
+    stubServer({ 'GET /v1/users/me': () => json(newUser), 'GET /v1/taxonomy': () => json([]) });
+    renderAt('/onboarding');
+
+    expect(await screen.findByText("Couldn't load categories")).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+  });
 });
 
 describe('redo', () => {
