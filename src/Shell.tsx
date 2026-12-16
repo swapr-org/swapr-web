@@ -1,13 +1,15 @@
 import { NavLink, Outlet } from 'react-router';
 import { useAuth } from './auth';
 import { useConfig } from './config';
-import { useProfile } from './profile';
+import { isComplete, useProfile } from './profile';
 
 export default function Shell() {
   const { environment } = useConfig();
   const { status, signOut } = useAuth();
   const profileState = useProfile();
-  const showLinks = profileState.status !== 'loaded' || profileState.profile.onboarded;
+  const loaded = profileState.status === 'loaded';
+  const showLinks = !loaded || profileState.profile.onboarded;
+  const showHome = !loaded || isComplete(profileState.profile);
 
   return (
     <div className="shell">
@@ -23,11 +25,11 @@ export default function Shell() {
             <>
               {showLinks && (
                 <>
-                  <NavLink to="/">Home</NavLink>
+                  {showHome && <NavLink to="/">Home</NavLink>}
                   <NavLink to="/profile">Profile</NavLink>
                 </>
               )}
-              <button type="button" className="link-button" onClick={() => void signOut()}>
+              <button type="button" className="button button-link" onClick={() => void signOut()}>
                 Sign out
               </button>
             </>
