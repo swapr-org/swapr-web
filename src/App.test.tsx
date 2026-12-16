@@ -43,8 +43,8 @@ const session: FakeSession = { access_token: 'access-token-1' };
 const zurich = { id: 'city-zurich', name: 'Zürich', region: 'Zurich', countryCode: 'CH' };
 const zug = { id: 'city-zug', name: 'Zug', region: null, countryCode: 'CH' };
 
-const completeProfile = { id: 'user-1', displayName: 'Ada', radiusKm: 40, city: zurich };
-const newProfile = { id: 'user-1', displayName: null, radiusKm: 25, city: null };
+const completeProfile = { id: 'user-1', displayName: 'Ada', radiusKm: 40, city: zurich, onboarded: true };
+const newProfile = { id: 'user-1', displayName: null, radiusKm: 25, city: null, onboarded: true };
 
 type Handler = (init?: RequestInit) => Response | Promise<Response>;
 

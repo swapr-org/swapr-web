@@ -195,3 +195,19 @@ h1 {
     font-size: 2rem;
   }
 }
+
+.bubbles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.bubble {
+  border-radius: 999px;
+}
+
+.bubble[aria-pressed='true'] {
+  background: #2563eb;
+  color: #fff;
+}
