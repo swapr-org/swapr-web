@@ -274,6 +274,21 @@ describe('finishing', () => {
     expect(screen.getByRole('link', { name: 'Profile' })).toBeInTheDocument();
   });
 
+  it('shows Saving… on the disabled forward button while the interests save', async () => {
+    stubServer({
+      'GET /v1/users/me': () => json(newUser),
+      'GET /v1/taxonomy': () => json(taxonomy),
+      'PUT /v1/users/me/interests': () => new Promise<Response>(() => {}),
+    });
+    renderAt('/');
+
+    await pick('Garden');
+    await advance();
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+
+    expect(await screen.findByRole('button', { name: 'Saving…' })).toBeDisabled();
+  });
+
   it('sends a user with an incomplete profile on to the profile screen', async () => {
     stubServer({
       'GET /v1/users/me': () => json(newIncompleteUser),

@@ -55,7 +55,8 @@ A signed-out visitor on any other path is sent to `/sign-in`. After signing in, 
 
 ### Settings the app relies on
 
-- **Supabase**, in each project, under Authentication → Sign In / Providers: **Confirm email** is off, so sign-up signs the user in at once, and **Allow new users to sign up** is on.
+- **Supabase**, in each project, under Authentication → Sign In / Providers: **Allow new users to sign up** is on. **Confirm email** is on in prod, so sign-up there shows a "confirmation link sent" message, and off in QA, so sign-up signs the user in at once. Sign-in never asks for confirmation.
+- **Supabase**, in each project, under Authentication → URL Configuration → Redirect URLs: `http://localhost:5173/**`, `https://swapr-web-qa.pages.dev/**` and `https://swapr-web-prod.pages.dev/**`, so confirmation and password-reset links can return to the app.
 - **`user-service`**: its `CORS_ALLOWED_ORIGINS` includes the app's origin in each environment: `http://localhost:5173` locally, and the `swapr-web-qa.pages.dev` and `swapr-web-prod.pages.dev` URLs in QA and prod.
 
 ## Pipeline

@@ -886,18 +886,20 @@ describe('Profile screen', () => {
     expect(await screen.findByText('No cities found')).toBeInTheDocument();
   });
 
-  it('flags typed but unpicked city text on blur once the list is closed', async () => {
+  it('closes the suggestions on blur and flags typed but unpicked city text', async () => {
     signedInAtBoot();
     stubServer({
       'GET /v1/users/me': () => json(newProfile),
-      'GET /v1/cities?query=qq': () => json([]),
+      'GET /v1/cities?query=zu': () => json([zurich, zug]),
     });
     renderAt('/profile');
 
-    await fillIn('City', 'qq');
-    await screen.findByText('No cities found');
+    await fillIn('City', 'zu');
+    await screen.findByRole('option', { name: 'Zürich, Zurich, CH' });
     fireEvent.blur(screen.getByLabelText('City'));
 
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('City')).toHaveAttribute('aria-expanded', 'false');
     expect(screen.getByLabelText('City')).toHaveAccessibleDescription(/Pick your city from the list\./);
   });
 

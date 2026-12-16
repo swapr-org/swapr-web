@@ -149,7 +149,9 @@ export default function ProfilePage() {
   }
 
   function handleCityBlur() {
-    if (!listOpen && city === null && cityText.trim() !== '') {
+    setListOpen(false);
+    setActiveIndex(-1);
+    if (city === null && cityText.trim() !== '') {
       setFieldErrors((current) => ({ ...current, cityId: cityUnpicked }));
     }
   }

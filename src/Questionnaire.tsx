@@ -207,7 +207,7 @@ export default function Questionnaire() {
           disabled={rootsMissing || saving}
           onClick={advance}
         >
-          {saveLabel ? 'Save interests' : 'Next'}
+          {saving ? 'Saving…' : saveLabel ? 'Save interests' : 'Next'}
         </button>
         {redo && (
           <button
