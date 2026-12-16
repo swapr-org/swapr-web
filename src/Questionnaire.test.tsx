@@ -314,6 +314,15 @@ describe('loading the taxonomy', () => {
     expect(await screen.findByText("Couldn't load categories")).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
   });
+
+  it('treats a category with more children than a round holds as a load failure', async () => {
+    const crowded = Array.from({ length: 26 }, (_, index) => node(`sub-${index}`, `Sub ${index}`));
+    const oversized = [...taxonomy, node('crowded', 'Crowded', crowded)];
+    stubServer({ 'GET /v1/users/me': () => json(newUser), 'GET /v1/taxonomy': () => json(oversized) });
+    renderAt('/onboarding');
+
+    expect(await screen.findByText("Couldn't load categories")).toBeInTheDocument();
+  });
 });
 
 describe('redo', () => {

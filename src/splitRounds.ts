@@ -47,6 +47,9 @@ function balance(sizes: number[], rounds: number, limit: number): number[] | nul
 
 export function splitRounds<T>(groups: T[][], limit: number = roundLimit): T[][][] {
   const sizes = groups.map((group) => group.length);
+  if (sizes.some((size) => size > limit)) {
+    throw new RangeError(`A group holds more than ${limit} items`);
+  }
   const total = sizes.reduce((sum, size) => sum + size, 0);
   if (total === 0) {
     return [];

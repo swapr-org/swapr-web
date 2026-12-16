@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useLoadedProfile } from './profile';
-import { splitRounds } from './splitRounds';
+import { roundLimit, splitRounds } from './splitRounds';
 import { isUnauthorized, useUserService, type CategoryNode } from './userService';
 
 interface Group {
@@ -18,6 +18,10 @@ function childGroups(level: Group[], selected: Set<string>): Group[] {
     .flatMap((group) => group.nodes)
     .filter((candidate) => selected.has(candidate.id) && candidate.children.length > 0)
     .map((parent) => ({ parent, nodes: parent.children }));
+}
+
+function fitsRounds(nodes: CategoryNode[]): boolean {
+  return nodes.length <= roundLimit && nodes.every((child) => fitsRounds(child.children));
 }
 
 export default function Questionnaire() {
@@ -39,7 +43,7 @@ export default function Questionnaire() {
     let active = true;
     load().then(
       (roots) => {
-        if (active && roots.length === 0) {
+        if (active && (roots.length === 0 || !fitsRounds(roots))) {
           setTaxonomy({ status: 'failed' });
         } else if (active) {
           setLevel([{ parent: null, nodes: roots }]);

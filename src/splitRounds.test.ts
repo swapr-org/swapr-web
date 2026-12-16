@@ -16,6 +16,11 @@ describe('splitRounds', () => {
     expect(splitRounds(level)).toEqual([level]);
   });
 
+  it('accepts a group of exactly the limit and rejects a larger one', () => {
+    expect(splitRounds(groups(25, 3))).toHaveLength(2);
+    expect(() => splitRounds(groups(26))).toThrow(RangeError);
+  });
+
   it('returns no rounds for an empty level', () => {
     expect(splitRounds([])).toEqual([]);
   });
