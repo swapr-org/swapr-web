@@ -3,7 +3,7 @@ import { BrowserRouter, Route, Routes } from 'react-router';
 import { AuthProvider } from './auth';
 import { ConfigProvider, loadConfig, type AppConfig } from './config';
 import { CompleteProfileOnly, OnboardedOnly, ProfileLoaded, SignedInOnly, SignedOutOnly } from './guards';
-import { SignInPage, SignUpPage } from './authPages';
+import { ForgotPasswordPage, ResetPasswordPage, SignInPage, SignUpPage } from './authPages';
 import { ConfigError, HomePage, NotFoundPage } from './pages';
 import Questionnaire from './Questionnaire';
 import ProfilePage from './ProfilePage';
@@ -36,7 +36,9 @@ export default function App() {
                 <Route element={<SignedOutOnly />}>
                   <Route path="sign-in" element={<SignInPage />} />
                   <Route path="sign-up" element={<SignUpPage />} />
+                  <Route path="forgot-password" element={<ForgotPasswordPage />} />
                 </Route>
+                <Route path="reset-password" element={<ResetPasswordPage />} />
                 <Route element={<SignedInOnly />}>
                   <Route element={<ProfileLoaded />}>
                     <Route path="onboarding" element={<Questionnaire />} />

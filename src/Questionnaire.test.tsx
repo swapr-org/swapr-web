@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from './App';
 
@@ -12,6 +12,9 @@ const supabase = vi.hoisted(() => {
     onAuthStateChange: vi.fn(() => ({ data: { subscription: { unsubscribe: () => undefined } } })),
     signUp: vi.fn(),
     signInWithPassword: vi.fn(),
+    resend: vi.fn(),
+    resetPasswordForEmail: vi.fn(),
+    updateUser: vi.fn(),
     signOut: vi.fn(),
   };
   return { auth, createClient: vi.fn(() => ({ auth })) };
@@ -103,7 +106,7 @@ async function pick(...names: string[]) {
   }
 }
 
-async function advance(label: 'Next' | 'Finish' = 'Next') {
+async function advance(label: 'Next' | 'Save interests' = 'Next') {
   fireEvent.click(await screen.findByRole('button', { name: label }));
 }
 
@@ -175,25 +178,52 @@ describe('questionnaire levels', () => {
 
     await advance();
     expect(await bubble('Phones')).toHaveAttribute('aria-pressed', 'false');
-    expect(screen.getByRole('button', { name: 'Finish' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Next' })).toBeEnabled();
   });
 
-  it('labels the button Next or Finish by what the current selections lead to', async () => {
+  it('keeps the forward label and shows progress that grows with selections, with Back keeping picks', async () => {
+    renderAt('/onboarding');
+
+    expect(await screen.findByText('Step 1 of 1')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Back' })).not.toBeInTheDocument();
+    await pick('Books');
+    expect(screen.getByRole('button', { name: 'Next' })).toBeInTheDocument();
+    await advance();
+    expect(await bubble('Comics')).toBeInTheDocument();
+    expect(screen.getByText('Step 2 of 2')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
+
+    await pick('Fiction');
+    expect(screen.getByText('Step 2 of 3')).toBeInTheDocument();
+    await pick('Comics');
+    expect(screen.getByRole('button', { name: 'Next' })).toBeInTheDocument();
+    await advance();
+    expect(await bubble('Novels')).toBeInTheDocument();
+    expect(screen.getByText('Step 3 of 3')).toBeInTheDocument();
+    await pick('Novels');
+    expect(screen.getByRole('button', { name: 'Save interests' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(await bubble('Fiction')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Comics' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('drops later selections when an earlier pick is undone', async () => {
     renderAt('/onboarding');
 
     await pick('Books');
     await advance();
-    expect(await bubble('Comics')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Finish' })).toBeInTheDocument();
-
-    await pick('Comics');
-    expect(screen.getByRole('button', { name: 'Finish' })).toBeInTheDocument();
-
     await pick('Fiction');
-    expect(screen.getByRole('button', { name: 'Next' })).toBeInTheDocument();
-
+    await advance();
+    await pick('Novels');
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    await pick('Books', 'Books');
+    await advance();
     await pick('Fiction');
-    expect(screen.getByRole('button', { name: 'Finish' })).toBeInTheDocument();
+    await advance();
+
+    expect(await bubble('Novels')).toHaveAttribute('aria-pressed', 'false');
   });
 
   it('splits a level of more than 25 bubbles across rounds, keeping siblings together', async () => {
@@ -218,7 +248,7 @@ describe('questionnaire levels', () => {
 
     expect(await screen.findByRole('heading', { name: 'Beta' })).toBeInTheDocument();
     expect(screen.getAllByRole('button', { pressed: false })).toHaveLength(10);
-    expect(screen.getByRole('button', { name: 'Finish' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Next' })).toBeInTheDocument();
   });
 });
 
@@ -236,7 +266,7 @@ describe('finishing', () => {
     await pick('Phones');
     await advance();
     await pick('Smartphones');
-    await advance('Finish');
+    await advance('Save interests');
 
     expect(await screen.findByRole('heading', { name: 'Home' })).toBeInTheDocument();
     expect(window.location.pathname).toBe('/');
@@ -254,7 +284,7 @@ describe('finishing', () => {
 
     await pick('Garden');
     await advance();
-    await advance('Finish');
+    await advance('Next');
 
     expect(await screen.findByRole('heading', { name: 'Profile' })).toBeInTheDocument();
     expect(window.location.pathname).toBe('/profile');
@@ -275,12 +305,12 @@ describe('finishing', () => {
     await pick('Garden');
     await advance();
     await pick('Tools');
-    await advance('Finish');
+    await advance('Next');
 
     expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't save your interests. Try again.");
     expect(screen.getByRole('button', { name: 'Tools' })).toHaveAttribute('aria-pressed', 'true');
 
-    await advance('Finish');
+    await advance('Next');
 
     expect(await screen.findByRole('heading', { name: 'Home' })).toBeInTheDocument();
     expect(savedPayload(1).categoryIds.toSorted()).toEqual(['garden', 'tools']);
@@ -326,16 +356,64 @@ describe('loading the taxonomy', () => {
 });
 
 describe('redo', () => {
-  it('opens a blank questionnaire from the profile screen of an onboarded user', async () => {
-    stubServer({ 'GET /v1/users/me': () => json(completeProfile), 'GET /v1/taxonomy': () => json(taxonomy) });
+  function onboarded() {
+    stubServer({
+      'GET /v1/users/me': () => json(completeProfile),
+      'GET /v1/taxonomy': () => json(taxonomy),
+      'GET /v1/users/me/interests': () => json({ categoryIds: ['books', 'fiction', 'novels', 'gone-from-taxonomy'] }),
+      'PUT /v1/users/me/interests': () => json({ categoryIds: [] }),
+    });
+  }
+
+  it('opens from Edit interests with the saved interests selected and a Cancel that returns without saving', async () => {
+    onboarded();
     renderAt('/profile');
 
-    fireEvent.click(await screen.findByRole('link', { name: 'Redo interests questionnaire' }));
+    fireEvent.click(await screen.findByRole('link', { name: 'Edit interests' }));
 
-    const roots = await screen.findAllByRole('button', { pressed: false });
-    expect(within(document.body).getByRole('button', { name: 'Electronics' })).toBeInTheDocument();
-    expect(roots.length).toBeGreaterThanOrEqual(4);
-    expect(screen.queryByRole('button', { pressed: true })).not.toBeInTheDocument();
-    await waitFor(() => expect(window.location.pathname).toBe('/onboarding'));
+    expect(await bubble('Books')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Electronics' })).toHaveAttribute('aria-pressed', 'false');
+    await advance();
+    expect(await bubble('Fiction')).toHaveAttribute('aria-pressed', 'true');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    expect(await screen.findByRole('heading', { name: 'Profile' })).toBeInTheDocument();
+    expect(window.location.pathname).toBe('/profile');
+    expect(screen.queryByText('Interests saved')).not.toBeInTheDocument();
+    expect(vi.mocked(fetch).mock.calls.some(([, init]) => init?.method === 'PUT')).toBe(false);
+  });
+
+  it('saves the edited interests and returns to the profile with a status', async () => {
+    onboarded();
+    renderAt('/onboarding');
+
+    await pick('Garden');
+    await advance();
+    await advance();
+    await advance('Save interests');
+
+    expect(await screen.findByText('Interests saved')).toBeInTheDocument();
+    expect(window.location.pathname).toBe('/profile');
+    expect(savedPayload(0).categoryIds.toSorted()).toEqual(['books', 'fiction', 'garden', 'novels']);
+  });
+
+  it('shows the retryable failure when the saved interests cannot be loaded', async () => {
+    stubServer({
+      'GET /v1/users/me': () => json(completeProfile),
+      'GET /v1/taxonomy': () => json(taxonomy),
+      'GET /v1/users/me/interests': () => json({}, 500),
+    });
+    renderAt('/onboarding');
+
+    expect(await screen.findByText("Couldn't load categories")).toBeInTheDocument();
+  });
+
+  it('gives a user who has not onboarded no Cancel and a blank start', async () => {
+    stubServer({ 'GET /v1/users/me': () => json(newUser), 'GET /v1/taxonomy': () => json(taxonomy) });
+    renderAt('/onboarding');
+
+    expect(await bubble('Books')).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.queryByRole('button', { name: 'Cancel' })).not.toBeInTheDocument();
   });
 });

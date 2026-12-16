@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
+import { StrictMode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from './App';
 
@@ -18,6 +19,9 @@ const supabase = vi.hoisted(() => {
     }),
     signUp: vi.fn(),
     signInWithPassword: vi.fn(),
+    resend: vi.fn(),
+    resetPasswordForEmail: vi.fn(),
+    updateUser: vi.fn(),
     signOut: vi.fn(),
   };
   return {
@@ -52,13 +56,13 @@ function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 }
 
-function stubServer(handlers: Record<string, Handler> = {}) {
+function stubServer(handlers: Record<string, Handler> = {}, config: object = validConfig) {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       if (url === '/config.json') {
-        return json(validConfig);
+        return json(config);
       }
       const key = `${init?.method ?? 'GET'} ${url.replace(userServiceUrl, '')}`;
       const handler = handlers[key];
@@ -177,7 +181,6 @@ describe('Signed-out visitor', () => {
     expect(window.location.pathname).toBe('/sign-in');
     expect(within(screen.getByRole('navigation')).queryAllByRole('link')).toHaveLength(0);
     expect(screen.queryByRole('button', { name: 'Sign out' })).not.toBeInTheDocument();
-    expect(supabase.createClient).toHaveBeenCalledWith(validConfig.supabaseUrl, validConfig.supabaseAnonKey);
   });
 
   it('can switch between the sign-in and sign-up screens', async () => {
@@ -208,7 +211,7 @@ describe('Signed-out visitor', () => {
     expect(supabase.auth.signInWithPassword).toHaveBeenCalledWith({ email: 'ada@example.com', password: 'secret-pass' });
   });
 
-  it('sees the Supabase message when sign-in fails, with the button disabled while it runs', async () => {
+  it('sees a plain sentence when sign-in fails, with the button saying it is working and disabled meanwhile', async () => {
     let finish: (value: unknown) => void = () => {};
     supabase.auth.signInWithPassword.mockReturnValue(new Promise((resolve) => (finish = resolve)));
     stubServer();
@@ -218,10 +221,61 @@ describe('Signed-out visitor', () => {
     await fillIn('Password', 'wrong-pass');
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
 
-    await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Sign in' })).toBeDisabled());
-    finish({ data: { session: null }, error: { message: 'Invalid login credentials' } });
-    expect(await screen.findByText('Invalid login credentials')).toBeInTheDocument();
+    await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Signing in…' })).toBeDisabled());
+    finish({ data: { session: null }, error: { code: 'invalid_credentials', message: 'Invalid login credentials' } });
+    expect(await screen.findByRole('alert')).toHaveTextContent('Wrong email or password.');
     expect(screen.getByRole('button', { name: 'Sign in' })).toBeEnabled();
+  });
+
+  it.each([
+    ['email_not_confirmed', 'Confirm your email first. Check your inbox for the link.'],
+    ['over_request_rate_limit', 'Too many attempts. Wait a few minutes and try again.'],
+    ['unexpected_failure', 'Something went wrong. Try again.'],
+  ])('maps the Supabase code %s to a sentence on sign-in', async (code, sentence) => {
+    supabase.auth.signInWithPassword.mockResolvedValue({ data: { session: null }, error: { code, message: 'raw text' } });
+    stubServer();
+    renderAt('/sign-in');
+
+    await fillIn('Email', 'ada@example.com');
+    await fillIn('Password', 'secret-pass');
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(sentence);
+    expect(screen.queryByText('raw text')).not.toBeInTheDocument();
+  });
+
+  it('sees a connection sentence when Supabase cannot be reached', async () => {
+    supabase.auth.signInWithPassword.mockResolvedValue({
+      data: { session: null },
+      error: { name: 'AuthRetryableFetchError', status: 0, message: 'Failed to fetch' },
+    });
+    stubServer();
+    renderAt('/sign-in');
+
+    await fillIn('Email', 'ada@example.com');
+    await fillIn('Password', 'secret-pass');
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      "Couldn't reach the sign-in service. Check your connection and try again.",
+    );
+  });
+
+  it('clears a form error when a field is edited', async () => {
+    supabase.auth.signInWithPassword.mockResolvedValue({
+      data: { session: null },
+      error: { code: 'invalid_credentials', message: 'x' },
+    });
+    stubServer();
+    renderAt('/sign-in');
+    await fillIn('Email', 'ada@example.com');
+    await fillIn('Password', 'secret-pass');
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    await screen.findByRole('alert');
+
+    await fillIn('Password', 'secret-pass-2');
+
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('signs up with email and password and lands on the profile screen as a new user', async () => {
@@ -238,11 +292,31 @@ describe('Signed-out visitor', () => {
 
     expect(await screen.findByRole('heading', { name: 'Profile' })).toBeInTheDocument();
     expect(window.location.pathname).toBe('/profile');
-    expect(supabase.auth.signUp).toHaveBeenCalledWith({ email: 'new@example.com', password: 'secret-pass' });
   });
 
-  it('sees the Supabase message when sign-up fails', async () => {
-    supabase.auth.signUp.mockResolvedValue({ data: { session: null, user: null }, error: { message: 'User already registered' } });
+  it('passes the app origin as the confirmation redirect when signing up', async () => {
+    supabase.auth.signUp.mockResolvedValue({ data: { session }, error: null });
+    stubServer({ 'GET /v1/users/me': () => json(newProfile) });
+    renderAt('/sign-up');
+
+    await fillIn('Email', 'new@example.com');
+    await fillIn('Password', 'secret-pass');
+    fireEvent.click(screen.getByRole('button', { name: 'Sign up' }));
+
+    await vi.waitFor(() =>
+      expect(supabase.auth.signUp).toHaveBeenCalledWith({
+        email: 'new@example.com',
+        password: 'secret-pass',
+        options: { emailRedirectTo: `${window.location.origin}/` },
+      }),
+    );
+  });
+
+  it('sees a plain sentence when the account already exists', async () => {
+    supabase.auth.signUp.mockResolvedValue({
+      data: { session: null, user: null },
+      error: { code: 'user_already_exists', message: 'User already registered' },
+    });
     stubServer();
     renderAt('/sign-up');
 
@@ -250,7 +324,171 @@ describe('Signed-out visitor', () => {
     await fillIn('Password', 'secret-pass');
     fireEvent.click(screen.getByRole('button', { name: 'Sign up' }));
 
-    expect(await screen.findByText('User already registered')).toBeInTheDocument();
+    expect(await screen.findByRole('alert')).toHaveTextContent('An account with this email already exists.');
+  });
+
+  it('states the password rule up front and blocks a short password with a field error', async () => {
+    stubServer();
+    renderAt('/sign-up');
+
+    expect(await screen.findByLabelText('Password')).toHaveAccessibleDescription('At least 6 characters');
+    await fillIn('Email', 'new@example.com');
+    await fillIn('Password', 'short');
+    fireEvent.click(screen.getByRole('button', { name: 'Sign up' }));
+
+    await vi.waitFor(() =>
+      expect(screen.getByLabelText('Password')).toHaveAccessibleDescription(/Password must be at least 6 characters\./),
+    );
+    expect(screen.getByLabelText('Password')).toBeInvalid();
+    expect(supabase.auth.signUp).not.toHaveBeenCalled();
+  });
+
+  it('replaces the sign-up form with a confirmation message when no session comes back, and can resend', async () => {
+    supabase.auth.signUp.mockResolvedValue({ data: { session: null, user: { id: 'u' } }, error: null });
+    supabase.auth.resend.mockResolvedValue({ data: {}, error: null });
+    stubServer();
+    renderAt('/sign-up');
+
+    await fillIn('Email', 'new@example.com');
+    await fillIn('Password', 'secret-pass');
+    fireEvent.click(screen.getByRole('button', { name: 'Sign up' }));
+
+    expect(
+      await screen.findByText('We sent a confirmation link to new@example.com. Open it to finish signing up.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByLabelText('Password')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Sign in' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Resend email' }));
+
+    expect(await screen.findByText('Email sent again.')).toBeInTheDocument();
+    expect(supabase.auth.resend).toHaveBeenCalledWith({ type: 'signup', email: 'new@example.com' });
+  });
+
+  it('shows the mapped error when resending the confirmation fails', async () => {
+    supabase.auth.signUp.mockResolvedValue({ data: { session: null, user: { id: 'u' } }, error: null });
+    supabase.auth.resend.mockResolvedValue({ data: {}, error: { code: 'over_email_send_rate_limit', message: 'x' } });
+    stubServer();
+    renderAt('/sign-up');
+    await fillIn('Email', 'new@example.com');
+    await fillIn('Password', 'secret-pass');
+    fireEvent.click(screen.getByRole('button', { name: 'Sign up' }));
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Resend email' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Too many attempts. Wait a few minutes and try again.');
+  });
+});
+
+describe('Password reset', () => {
+  it('is reached from the sign-in page and always says a link was sent if the account exists', async () => {
+    supabase.auth.resetPasswordForEmail.mockResolvedValue({ data: {}, error: { code: 'user_not_found', message: 'x' } });
+    stubServer();
+    renderAt('/sign-in');
+
+    fireEvent.click(await screen.findByRole('link', { name: 'Forgot password?' }));
+    await fillIn('Email', 'ghost@example.com');
+    fireEvent.click(screen.getByRole('button', { name: 'Send reset link' }));
+
+    expect(
+      await screen.findByText('If an account exists for ghost@example.com, we sent a link to reset your password.'),
+    ).toBeInTheDocument();
+    expect(supabase.auth.resetPasswordForEmail).toHaveBeenCalledWith('ghost@example.com', {
+      redirectTo: `${window.location.origin}/reset-password`,
+    });
+  });
+
+  it('shows the rate-limit sentence when the reset request is rate limited', async () => {
+    supabase.auth.resetPasswordForEmail.mockResolvedValue({ data: {}, error: { code: 'over_email_send_rate_limit', message: 'x' } });
+    stubServer();
+    renderAt('/forgot-password');
+
+    await fillIn('Email', 'ada@example.com');
+    fireEvent.click(screen.getByRole('button', { name: 'Send reset link' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Too many attempts. Wait a few minutes and try again.');
+  });
+
+  it('lets a user with a recovery session set a new password and go on signed in', async () => {
+    signedInAtBoot();
+    supabase.auth.updateUser.mockResolvedValue({ data: {}, error: null });
+    stubServer({ 'GET /v1/users/me': () => json(completeProfile) });
+    renderAt('/reset-password');
+
+    expect(await screen.findByLabelText('New password')).toHaveAttribute('autocomplete', 'new-password');
+    expect(screen.getByLabelText('New password')).toHaveAccessibleDescription('At least 6 characters');
+    await fillIn('New password', 'brand-new-pass');
+    fireEvent.click(screen.getByRole('button', { name: 'Set password' }));
+
+    expect(await screen.findByRole('heading', { name: 'Home' })).toBeInTheDocument();
+    expect(supabase.auth.updateUser).toHaveBeenCalledWith({ password: 'brand-new-pass' });
+  });
+
+  it('shows the mapped error when the new password equals the old one', async () => {
+    signedInAtBoot();
+    supabase.auth.updateUser.mockResolvedValue({ data: {}, error: { code: 'same_password', message: 'x' } });
+    stubServer({ 'GET /v1/users/me': () => json(completeProfile) });
+    renderAt('/reset-password');
+
+    await fillIn('New password', 'brand-new-pass');
+    fireEvent.click(await screen.findByRole('button', { name: 'Set password' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Choose a password different from your current one.');
+  });
+
+  it.each([
+    ['there is no session', '/reset-password'],
+    ['the link carries an auth error', '/reset-password#error=access_denied&error_code=otp_expired'],
+  ])('shows the expired message with a way to request a new link when %s', async (_case, path) => {
+    if (path.includes('error')) {
+      signedInAtBoot();
+      stubServer({ 'GET /v1/users/me': () => json(completeProfile) });
+    } else {
+      stubServer();
+    }
+    renderAt(path);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('This reset link has expired or was already used.');
+    expect(screen.getByRole('link', { name: 'Request a new link' })).toHaveAttribute('href', '/forgot-password');
+  });
+});
+
+describe('Whole app', () => {
+  it('creates one Supabase client under StrictMode', async () => {
+    const config = { ...validConfig, supabaseUrl: 'https://strict-mode.supabase.co' };
+    stubServer({}, config);
+    window.history.pushState({}, '', '/sign-in');
+
+    render(
+      <StrictMode>
+        <App />
+      </StrictMode>,
+    );
+    await screen.findByRole('heading', { name: 'Sign in' });
+
+    expect(supabase.createClient).toHaveBeenCalledTimes(1);
+  });
+
+  it('treats an unreadable stored session as signed out', async () => {
+    supabase.auth.getSession.mockRejectedValue(new Error('storage broken'));
+    stubServer();
+
+    renderAt('/');
+
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
+  });
+
+  it.each([
+    ['/sign-in', 'Sign in · swapr'],
+    ['/sign-up', 'Sign up · swapr'],
+    ['/forgot-password', 'Forgot password · swapr'],
+  ])('titles %s and moves focus to its heading', async (path, title) => {
+    stubServer();
+    renderAt(path);
+
+    const heading = await screen.findByRole('heading', { level: 1 });
+    await vi.waitFor(() => expect(document.title).toBe(title));
+    expect(heading).toHaveFocus();
   });
 });
 
@@ -395,8 +633,8 @@ describe('Profile screen', () => {
     await fillIn('City', 'z');
     await fillIn('City', 'zu');
 
-    expect(await screen.findByRole('button', { name: 'Zürich, Zurich, CH' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Zug, CH' })).toBeInTheDocument();
+    expect(await screen.findByRole('option', { name: 'Zürich, Zurich, CH' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'Zug, CH' })).toBeInTheDocument();
     expect(cityRequests()).toEqual([`${userServiceUrl}/v1/cities?query=zu`]);
   });
 
@@ -413,12 +651,12 @@ describe('Profile screen', () => {
     await fillIn('City', 'zu');
     await vi.waitFor(() => expect(cityRequests()).toHaveLength(1));
     await fillIn('City', 'zug');
-    expect(await screen.findByRole('button', { name: 'Zug, CH' })).toBeInTheDocument();
+    expect(await screen.findByRole('option', { name: 'Zug, CH' })).toBeInTheDocument();
     answerFirst(json([zurich]));
     await pause(50);
 
-    expect(screen.queryByRole('button', { name: 'Zürich, Zurich, CH' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Zug, CH' })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: 'Zürich, Zurich, CH' })).not.toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'Zug, CH' })).toBeInTheDocument();
   });
 
   it('shows a message when the city search fails', async () => {
@@ -450,9 +688,9 @@ describe('Profile screen', () => {
     expect(await screen.findByLabelText('Search radius')).toHaveValue('25');
     await fillIn('Display name', ' Ada ');
     await fillIn('City', 'zu');
-    fireEvent.click(await screen.findByRole('button', { name: 'Zürich, Zurich, CH' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'Zürich, Zurich, CH' }));
     await fillIn('Search radius', '60');
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save profile' }));
 
     expect(await screen.findByRole('heading', { name: 'Home' })).toBeInTheDocument();
     expect(putBody).toEqual({ displayName: ' Ada ', cityId: 'city-zurich', radiusKm: 60 });
@@ -473,12 +711,12 @@ describe('Profile screen', () => {
     renderAt('/profile');
 
     await fillIn('Display name', 'Ada L.');
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save profile' }));
 
-    await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled());
+    await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Saving…' })).toBeDisabled());
     answerPut(json({ ...completeProfile, displayName: 'Ada L.' }));
     expect(await screen.findByText('Saved')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Save profile' })).toBeEnabled();
     expect(window.location.pathname).toBe('/profile');
   });
 
@@ -505,14 +743,162 @@ describe('Profile screen', () => {
     });
     renderAt('/profile');
 
-    await fillIn('City', 'Zürich, Zurich, C');
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Save profile' }));
 
-    await vi.waitFor(() => expect(screen.getByLabelText('City')).toHaveAccessibleDescription('City is required.'));
-    expect(putBody).toEqual({ displayName: 'Ada', cityId: null, radiusKm: 40 });
-    expect(screen.getByLabelText('Display name')).toHaveAccessibleDescription('Display name must not be blank.');
-    expect(screen.getByLabelText('Search radius')).toHaveAccessibleDescription('Radius must be from 1 to 100.');
+    await vi.waitFor(() =>
+      expect(screen.getByLabelText('City')).toHaveAccessibleDescription(/Pick your city from the list\./),
+    );
+    expect(putBody).toEqual({ displayName: 'Ada', cityId: 'city-zurich', radiusKm: 40 });
+    expect(screen.getByLabelText('Display name')).toHaveAccessibleDescription('Enter your display name.');
+    expect(screen.getByLabelText('Search radius')).toHaveAccessibleDescription('Pick a search radius from 1 to 100 km.');
+    expect(screen.getByLabelText('Display name')).toHaveFocus();
+    expect(screen.queryByText('City is required.')).not.toBeInTheDocument();
     expect(screen.queryByText("Couldn't save your profile. Try again.")).not.toBeInTheDocument();
+  });
+
+  it('maps a too-long name error from the server to the length sentence', async () => {
+    signedInAtBoot();
+    stubServer({
+      'GET /v1/users/me': () => json(completeProfile),
+      'PUT /v1/users/me': () =>
+        json({ status: 400, errors: [{ field: 'displayName', message: 'size must be at most 50 characters' }] }, 400),
+    });
+    renderAt('/profile');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Save profile' }));
+
+    expect(await screen.findByText('Keep your display name to 50 characters or fewer.')).toBeInTheDocument();
+  });
+
+  it('blocks the save with sentences naming each empty field, focuses the first, and clears an error on edit', async () => {
+    signedInAtBoot();
+    stubServer({ 'GET /v1/users/me': () => json(newProfile) });
+    renderAt('/profile');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Save profile' }));
+
+    expect(await screen.findByText('Enter your display name.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Display name')).toBeInvalid();
+    expect(screen.getByLabelText('Display name')).toHaveFocus();
+    expect(screen.getByLabelText('City')).toHaveAccessibleDescription(/Enter your city and pick it from the list\./);
+    expect(vi.mocked(fetch).mock.calls.some(([, init]) => init?.method === 'PUT')).toBe(false);
+
+    await fillIn('Display name', 'Ada');
+
+    expect(screen.queryByText('Enter your display name.')).not.toBeInTheDocument();
+    expect(screen.getByText('Enter your city and pick it from the list.')).toBeInTheDocument();
+  });
+
+  it('rejects a name over 50 characters after trimming', async () => {
+    signedInAtBoot();
+    stubServer({ 'GET /v1/users/me': () => json(completeProfile) });
+    renderAt('/profile');
+
+    await fillIn('Display name', `  ${'a'.repeat(51)}  `);
+    fireEvent.click(screen.getByRole('button', { name: 'Save profile' }));
+
+    expect(await screen.findByText('Keep your display name to 50 characters or fewer.')).toBeInTheDocument();
+  });
+
+  it('explains an incomplete profile with an intro and no Home link', async () => {
+    signedInAtBoot();
+    stubServer({ 'GET /v1/users/me': () => json(newProfile) });
+    renderAt('/profile');
+
+    expect(
+      await screen.findByText('One more step: tell us your name and where you are so we can show items near you.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Home' })).not.toBeInTheDocument();
+    expect(document.title).toBe('Profile · swapr');
+  });
+
+  it('has an Interests section with an Edit interests link separate from Save profile', async () => {
+    signedInAtBoot();
+    stubServer({ 'GET /v1/users/me': () => json(completeProfile) });
+    renderAt('/profile');
+
+    const section = (await screen.findByRole('heading', { name: 'Interests' })).closest('section') as HTMLElement;
+
+    expect(within(section).getByRole('link', { name: 'Edit interests' })).toHaveAttribute('href', '/onboarding');
+    expect(within(section).queryByRole('button', { name: 'Save profile' })).not.toBeInTheDocument();
+  });
+
+  it('drives the city combobox by keyboard without submitting the form', async () => {
+    signedInAtBoot();
+    stubServer({
+      'GET /v1/users/me': () => json(newProfile),
+      'GET /v1/cities?query=zu': () => json([zurich, zug]),
+    });
+    renderAt('/profile');
+
+    const input = await screen.findByRole('combobox', { name: 'City' });
+    expect(input).toHaveAttribute('aria-expanded', 'false');
+    await fillIn('City', 'zu');
+    expect(await screen.findByText('2 cities found')).toBeInTheDocument();
+    expect(input).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getAllByRole('option')).toHaveLength(2);
+
+    fireEvent.keyDown(input, { key: 'ArrowDown' });
+    expect(screen.getByRole('option', { name: 'Zürich, Zurich, CH' })).toHaveAttribute('aria-selected', 'true');
+    expect(input).toHaveAttribute('aria-activedescendant', 'city-option-city-zurich');
+    fireEvent.keyDown(input, { key: 'ArrowUp' });
+    expect(screen.getByRole('option', { name: 'Zug, CH' })).toHaveAttribute('aria-selected', 'true');
+    fireEvent.keyDown(input, { key: 'ArrowDown' });
+    expect(screen.getByRole('option', { name: 'Zürich, Zurich, CH' })).toHaveAttribute('aria-selected', 'true');
+
+    fireEvent.keyDown(input, { key: 'Escape' });
+    expect(input).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('option')).not.toBeInTheDocument();
+  });
+
+  it('picks the first option on Enter when none is active, and does not submit', async () => {
+    signedInAtBoot();
+    stubServer({
+      'GET /v1/users/me': () => json(newProfile),
+      'GET /v1/cities?query=zu': () => json([zurich, zug]),
+    });
+    renderAt('/profile');
+
+    const input = await screen.findByRole('combobox', { name: 'City' });
+    await fillIn('City', 'zu');
+    await screen.findByRole('option', { name: 'Zug, CH' });
+    const notPrevented = fireEvent.keyDown(input, { key: 'Enter' });
+
+    expect(notPrevented).toBe(false);
+    expect(input).toHaveValue('Zürich, Zurich, CH');
+    expect(screen.queryByRole('option')).not.toBeInTheDocument();
+    expect(vi.mocked(fetch).mock.calls.some(([, init]) => init?.method === 'PUT')).toBe(false);
+  });
+
+  it('shows Searching while a search runs and No cities found when it is empty', async () => {
+    signedInAtBoot();
+    let answer: (response: Response) => void = () => {};
+    stubServer({
+      'GET /v1/users/me': () => json(newProfile),
+      'GET /v1/cities?query=qq': () => new Promise((resolve) => (answer = resolve)),
+    });
+    renderAt('/profile');
+
+    await fillIn('City', 'qq');
+    expect(await screen.findByText('Searching…')).toBeInTheDocument();
+    answer(json([]));
+
+    expect(await screen.findByText('No cities found')).toBeInTheDocument();
+  });
+
+  it('flags typed but unpicked city text on blur once the list is closed', async () => {
+    signedInAtBoot();
+    stubServer({
+      'GET /v1/users/me': () => json(newProfile),
+      'GET /v1/cities?query=qq': () => json([]),
+    });
+    renderAt('/profile');
+
+    await fillIn('City', 'qq');
+    await screen.findByText('No cities found');
+    fireEvent.blur(screen.getByLabelText('City'));
+
+    expect(screen.getByLabelText('City')).toHaveAccessibleDescription(/Pick your city from the list\./);
   });
 
   it.each([
@@ -529,7 +915,7 @@ describe('Profile screen', () => {
     stubServer({ 'GET /v1/users/me': () => json(completeProfile), 'PUT /v1/users/me': answer });
     renderAt('/profile');
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Save' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Save profile' }));
 
     expect(await screen.findByText("Couldn't save your profile. Try again.")).toBeInTheDocument();
     expect(screen.queryByText('Saved')).not.toBeInTheDocument();

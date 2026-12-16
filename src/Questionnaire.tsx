@@ -1,17 +1,24 @@
-import { useEffect, useEffectEvent, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useLoadedProfile } from './profile';
 import { roundLimit, splitRounds } from './splitRounds';
 import { isUnauthorized, useUserService, type CategoryNode } from './userService';
+import { usePageTitle } from './usePageTitle';
 
 interface Group {
   parent: CategoryNode | null;
   nodes: CategoryNode[];
 }
 
-type Taxonomy = { status: 'loading' } | { status: 'failed' } | { status: 'loaded'; roots: CategoryNode[] };
+interface Round {
+  level: number;
+  groups: Group[];
+}
+
+type Loaded = { status: 'loading' } | { status: 'failed' } | { status: 'loaded'; roots: CategoryNode[] };
 
 const levelTitles = ['Pick your topics', 'Pick your subtopics', 'Pick your categories'];
+const categoryLevel = 2;
 
 function childGroups(level: Group[], selected: Set<string>): Group[] {
   return level
@@ -24,51 +31,83 @@ function fitsRounds(nodes: CategoryNode[]): boolean {
   return nodes.length <= roundLimit && nodes.every((child) => fitsRounds(child.children));
 }
 
+function buildPlan(roots: CategoryNode[], selected: Set<string>): Round[] {
+  const plan: Round[] = [];
+  let level: Group[] = [{ parent: null, nodes: roots }];
+  for (let depth = 0; level.length > 0; depth++) {
+    for (const round of splitRounds(level.map((group) => group.nodes))) {
+      plan.push({ level: depth, groups: round.map((nodes) => level.find((group) => group.nodes === nodes) as Group) });
+    }
+    level = childGroups(level, selected);
+  }
+  return plan;
+}
+
+function withDescendants(node: CategoryNode): string[] {
+  return [node.id, ...node.children.flatMap(withDescendants)];
+}
+
+function allIds(nodes: CategoryNode[]): Set<string> {
+  return new Set(nodes.flatMap(withDescendants));
+}
+
 export default function Questionnaire() {
+  usePageTitle('Interests', false);
   const userService = useUserService();
   const { profile, replace } = useLoadedProfile();
   const navigate = useNavigate();
-  const [taxonomy, setTaxonomy] = useState<Taxonomy>({ status: 'loading' });
+  const [redo] = useState(profile.onboarded);
+  const [loaded, setLoaded] = useState<Loaded>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
-  const [level, setLevel] = useState<Group[]>([]);
-  const [levelIndex, setLevelIndex] = useState(0);
-  const [roundIndex, setRoundIndex] = useState(0);
+  const [index, setIndex] = useState(0);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [saving, setSaving] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
+  const heading = useRef<HTMLHeadingElement>(null);
 
-  const load = useEffectEvent(() => userService.getTaxonomy());
+  const load = useEffectEvent(() =>
+    Promise.all([userService.getTaxonomy(), redo ? userService.getInterests() : Promise.resolve(null)]),
+  );
 
   useEffect(() => {
     let active = true;
     load().then(
-      (roots) => {
-        if (active && (roots.length === 0 || !fitsRounds(roots))) {
-          setTaxonomy({ status: 'failed' });
-        } else if (active) {
-          setLevel([{ parent: null, nodes: roots }]);
-          setTaxonomy({ status: 'loaded', roots });
+      ([roots, interests]) => {
+        if (!active) {
+          return;
         }
+        if (roots.length === 0 || !fitsRounds(roots)) {
+          setLoaded({ status: 'failed' });
+          return;
+        }
+        const known = allIds(roots);
+        setSelected(new Set(interests?.categoryIds.filter((id) => known.has(id)) ?? []));
+        setLoaded({ status: 'loaded', roots });
       },
-      (error: unknown) => active && !isUnauthorized(error) && setTaxonomy({ status: 'failed' }),
+      (error: unknown) => active && !isUnauthorized(error) && setLoaded({ status: 'failed' }),
     );
     return () => {
       active = false;
     };
   }, [attempt]);
 
-  if (taxonomy.status === 'loading') {
+  useEffect(() => {
+    heading.current?.focus();
+  }, [index, loaded.status]);
+
+  if (loaded.status === 'loading') {
     return <p>Loading…</p>;
   }
 
-  if (taxonomy.status === 'failed') {
+  if (loaded.status === 'failed') {
     return (
       <div className="load-failed">
         <p>Couldn&apos;t load categories</p>
         <button
           type="button"
+          className="button button-primary"
           onClick={() => {
-            setTaxonomy({ status: 'loading' });
+            setLoaded({ status: 'loading' });
             setAttempt((current) => current + 1);
           }}
         >
@@ -78,18 +117,18 @@ export default function Questionnaire() {
     );
   }
 
-  const rounds = splitRounds(level.map((group) => group.nodes)).map((round) =>
-    round.map((nodes) => level.find((group) => group.nodes === nodes) as Group),
-  );
-  const lastRound = roundIndex === rounds.length - 1;
-  const nextLevel = childGroups(level, selected);
-  const finishing = levelIndex > 0 && lastRound && nextLevel.length === 0;
-  const rootsMissing = levelIndex === 0 && !level.some((group) => group.nodes.some((n) => selected.has(n.id)));
+  const plan = buildPlan(loaded.roots, selected);
+  const round = plan[index];
+  const lastRound = index === plan.length - 1;
+  const saveLabel = lastRound && round.level >= categoryLevel;
+  const rootsMissing = round.level === 0 && !round.groups.some((group) => group.nodes.some((n) => selected.has(n.id)));
 
-  function toggle(id: string) {
+  function toggle(category: CategoryNode) {
     const next = new Set(selected);
-    if (!next.delete(id)) {
-      next.add(id);
+    if (next.has(category.id)) {
+      withDescendants(category).forEach((id) => next.delete(id));
+    } else {
+      next.add(category.id);
     }
     setSelected(next);
   }
@@ -100,7 +139,11 @@ export default function Questionnaire() {
     try {
       await userService.replaceInterests([...selected]);
       replace({ ...profile, onboarded: true });
-      navigate('/');
+      if (redo) {
+        navigate('/profile', { state: { interestsSaved: true } });
+      } else {
+        navigate('/');
+      }
     } catch (error) {
       setSaveFailed(!isUnauthorized(error));
       setSaving(false);
@@ -108,21 +151,22 @@ export default function Questionnaire() {
   }
 
   function advance() {
-    if (!lastRound) {
-      setRoundIndex(roundIndex + 1);
-    } else if (nextLevel.length === 0) {
+    if (lastRound) {
       void save();
     } else {
-      setLevel(nextLevel);
-      setLevelIndex(levelIndex + 1);
-      setRoundIndex(0);
+      setIndex(index + 1);
     }
   }
 
   return (
     <div className="questionnaire">
-      <h1>{levelTitles[Math.min(levelIndex, levelTitles.length - 1)]}</h1>
-      {rounds[roundIndex].map((group) => (
+      <p className="progress">
+        Step {index + 1} of {plan.length}
+      </p>
+      <h1 ref={heading} tabIndex={-1}>
+        {levelTitles[Math.min(round.level, levelTitles.length - 1)]}
+      </h1>
+      {round.groups.map((group) => (
         <section key={group.parent?.id ?? 'roots'}>
           {group.parent !== null && <h2>{group.parent.name}</h2>}
           <div className="bubbles">
@@ -132,7 +176,7 @@ export default function Questionnaire() {
                 type="button"
                 className="bubble"
                 aria-pressed={selected.has(category.id)}
-                onClick={() => toggle(category.id)}
+                onClick={() => toggle(category)}
               >
                 {category.name}
               </button>
@@ -146,9 +190,36 @@ export default function Questionnaire() {
           Couldn&apos;t save your interests. Try again.
         </p>
       )}
-      <button type="button" disabled={rootsMissing || saving} onClick={advance}>
-        {finishing ? 'Finish' : 'Next'}
-      </button>
+      <div className="actions">
+        {index > 0 && (
+          <button
+            type="button"
+            className="button button-secondary"
+            disabled={saving}
+            onClick={() => setIndex(index - 1)}
+          >
+            Back
+          </button>
+        )}
+        <button
+          type="button"
+          className="button button-primary"
+          disabled={rootsMissing || saving}
+          onClick={advance}
+        >
+          {saveLabel ? 'Save interests' : 'Next'}
+        </button>
+        {redo && (
+          <button
+            type="button"
+            className="button button-link"
+            disabled={saving}
+            onClick={() => navigate('/profile')}
+          >
+            Cancel
+          </button>
+        )}
+      </div>
     </div>
   );
 }

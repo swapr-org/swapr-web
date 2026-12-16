@@ -46,11 +46,12 @@ Sign-in uses Supabase Auth through `@supabase/supabase-js`, created from `supaba
 
 | Path | Who | Notes |
 |---|---|---|
-| `/sign-in`, `/sign-up` | Signed-out visitors | A signed-in user is sent to `/`. |
+| `/sign-in`, `/sign-up`, `/forgot-password` | Signed-out visitors | A signed-in user is sent to `/`. |
+| `/reset-password` | Anyone with a reset link | Outside both guards, so the session the emailed link creates stays. Shows an expired message when the link is bad or used. |
 | `/profile` | Signed-in users | Reachable with an incomplete profile. |
 | `/` and any other path | Signed-in users with a complete profile | Unknown paths show "Page not found". |
 
-A signed-out visitor on any other path is sent to `/sign-in`. After signing up or signing in, the app goes to `/`. A profile is complete once it has a display name and a city; until then every path except `/profile` sends the user to `/profile`. There they type at least 2 letters of their city, pick it from the matches, set a search radius from 1 to 100 km and save. The first save goes to Home; later saves show "Saved".
+A signed-out visitor on any other path is sent to `/sign-in`. After signing in, the app goes to `/`. Signing up goes to `/` too when Supabase returns a session; when it needs email confirmation (no session), the page says a confirmation link was sent and offers "Resend email". Passwords need at least 6 characters. "Forgot password?" emails a link to `/reset-password`, where the user sets a new password and is signed in. A profile is complete once it has a display name and a city; until then every path except `/profile` sends the user to `/profile`. There they type at least 2 letters of their city, pick it from the matches, set a search radius from 1 to 100 km and save. The first save goes to Home; later saves show "Saved".
 
 ### Settings the app relies on
 

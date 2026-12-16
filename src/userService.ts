@@ -94,6 +94,10 @@ export function getTaxonomy(baseUrl: string, accessToken: string): Promise<Categ
   return request(baseUrl, accessToken, '/v1/taxonomy');
 }
 
+export function getInterests(baseUrl: string, accessToken: string): Promise<{ categoryIds: string[] }> {
+  return request(baseUrl, accessToken, '/v1/users/me/interests');
+}
+
 export function replaceInterests(
   baseUrl: string,
   accessToken: string,
@@ -125,6 +129,7 @@ export function useUserService() {
     getProfile: () => call(getProfile),
     updateProfile: (update: ProfileUpdate) => call((baseUrl, token) => updateProfile(baseUrl, token, update)),
     getTaxonomy: () => call(getTaxonomy),
+    getInterests: () => call(getInterests),
     replaceInterests: (categoryIds: string[]) => call((baseUrl, token) => replaceInterests(baseUrl, token, categoryIds)),
     searchCities: (query: string) => call((baseUrl, token) => searchCities(baseUrl, token, query)),
   };
