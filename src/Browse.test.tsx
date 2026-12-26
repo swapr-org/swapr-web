@@ -1,12 +1,17 @@
 import { fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  choose,
   completeProfile,
+  deferred,
   json,
   listingServiceUrl,
   renderAt,
+  requested,
+  selected,
   session,
   stubServer,
+  taxonomy,
   type Handler,
 } from './testSupport';
 
@@ -64,15 +69,6 @@ function detail(overrides: object = {}) {
 
 const owner = { id: ownerId, displayName: 'Grace', city: { name: 'Winterthur', region: null, countryCode: 'CH' } };
 
-function node(id: string, name: string, children: object[] = []) {
-  return { id, name, leaf: children.length === 0, children };
-}
-
-const taxonomy = [
-  node('electronics', 'Electronics', [node('phones', 'Phones', [node('smartphones', 'Smartphones')])]),
-  node('books', 'Books', [node('fiction', 'Fiction')]),
-];
-
 const point = 'latitude=47.3769&longitude=8.5417';
 
 function browseKey(extra = '') {
@@ -95,24 +91,6 @@ function serve(handlers: Record<string, Handler>) {
     'GET /v1/taxonomy': () => json(taxonomy),
     ...handlers,
   });
-}
-
-function requested(): string[] {
-  return vi.mocked(fetch).mock.calls.map(([input]) => String(input));
-}
-
-function deferred() {
-  let resolve: (response: Response) => void = () => {};
-  const response = new Promise<Response>((done) => (resolve = done));
-  return { handler: () => response, resolve: (body: unknown) => resolve(json(body)) };
-}
-
-function choose(label: string, value: string) {
-  fireEvent.change(screen.getByRole('combobox', { name: label }), { target: { value } });
-}
-
-function selected(label: string) {
-  return screen.getByRole<HTMLSelectElement>('combobox', { name: label }).value;
 }
 
 beforeEach(() => {

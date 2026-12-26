@@ -1,15 +1,13 @@
-import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import CategoryFilter, { categoryPath } from './CategoryFilter';
 import { conditionLabels, distanceText, ListingPhoto } from './listings';
 import { useListingService, type BrowseQuery, type NearbyListing, type NearbyListingPage } from './listingService';
 import LoadFailed from './LoadFailed';
+import { LoadMore, useLoadMore } from './loadMore';
 import { useLoadedProfile } from './profile';
 import { useLoad } from './useLoad';
 import { usePageTitle } from './usePageTitle';
 import { useUserService } from './userService';
-
-type MoreState = { status: 'idle'; added?: number } | { status: 'loading' } | { status: 'failed' };
 
 function Card({ listing }: { listing: NearbyListing }) {
   return (
@@ -27,19 +25,7 @@ function Card({ listing }: { listing: NearbyListing }) {
 
 function Cards({ query, first }: { query: BrowseQuery; first: NearbyListingPage }) {
   const listingService = useListingService();
-  const [page, setPage] = useState(first);
-  const [more, setMore] = useState<MoreState>({ status: 'idle' });
-
-  async function loadMore() {
-    setMore({ status: 'loading' });
-    try {
-      const next = await listingService.browse(query, page.nextCursor);
-      setPage({ items: [...page.items, ...next.items], nextCursor: next.nextCursor });
-      setMore({ status: 'idle', added: next.items.length });
-    } catch {
-      setMore({ status: 'failed' });
-    }
-  }
+  const page = useLoadMore(first, (cursor) => listingService.browse(query, cursor));
 
   return (
     <>
@@ -48,26 +34,7 @@ function Cards({ query, first }: { query: BrowseQuery; first: NearbyListingPage 
           <Card key={listing.id} listing={listing} />
         ))}
       </ul>
-      <p className="visually-hidden" role="status">
-        {more.status === 'idle' && more.added !== undefined
-          ? `${more.added} more ${more.added === 1 ? 'listing' : 'listings'} loaded`
-          : ''}
-      </p>
-      {more.status === 'failed' && (
-        <p className="error" role="alert">
-          Couldn&apos;t load more listings.
-        </p>
-      )}
-      {page.nextCursor !== null && (
-        <button
-          type="button"
-          className="button button-secondary"
-          disabled={more.status === 'loading'}
-          onClick={() => void loadMore()}
-        >
-          {more.status === 'loading' ? 'Loading more…' : more.status === 'failed' ? 'Retry' : 'Load more'}
-        </button>
-      )}
+      <LoadMore {...page} />
     </>
   );
 }

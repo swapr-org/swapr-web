@@ -1,4 +1,4 @@
-import { render } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { createElement } from 'react';
 import { vi } from 'vitest';
 import App from './App';
@@ -55,3 +55,30 @@ export function renderAt(path: string) {
   window.history.pushState({}, '', path);
   render(createElement(App));
 }
+
+export function requested(): string[] {
+  return vi.mocked(fetch).mock.calls.map(([input]) => String(input));
+}
+
+export function deferred() {
+  let resolve: (response: Response) => void = () => {};
+  const response = new Promise<Response>((done) => (resolve = done));
+  return { handler: () => response, resolve: (body: unknown, status = 200) => resolve(json(body, status)) };
+}
+
+export function choose(label: string, value: string) {
+  fireEvent.change(screen.getByRole('combobox', { name: label }), { target: { value } });
+}
+
+export function selected(label: string) {
+  return screen.getByRole<HTMLSelectElement>('combobox', { name: label }).value;
+}
+
+function node(id: string, name: string, children: object[] = []) {
+  return { id, name, leaf: children.length === 0, children };
+}
+
+export const taxonomy = [
+  node('electronics', 'Electronics', [node('phones', 'Phones', [node('smartphones', 'Smartphones')])]),
+  node('books', 'Books', [node('fiction', 'Fiction')]),
+];
