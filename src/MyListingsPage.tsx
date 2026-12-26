@@ -151,7 +151,6 @@ function Rows({ first, notify, reload }: {
 
   function conflicted() {
     notify({ kind: 'error', text: "This listing can't be withdrawn any more" });
-    document.querySelector('h1')?.focus();
     reload();
   }
 
@@ -181,15 +180,24 @@ function Rows({ first, notify, reload }: {
 export default function MyListingsPage() {
   usePageTitle('My listings');
   const listingService = useListingService();
+  const heading = useRef<HTMLHeadingElement>(null);
   const first = useLoad(() => listingService.myListings());
   const arrived = (useLocation().state as { message?: string } | null)?.message;
   const [notice, setNotice] = useState<Notice | null>(
     arrived === undefined ? null : { kind: 'status', text: arrived },
   );
 
+  useEffect(() => {
+    if (notice?.kind === 'error') {
+      heading.current!.focus();
+    }
+  }, [notice]);
+
   return (
     <div className="page-list">
-      <h1 tabIndex={-1}>My listings</h1>
+      <h1 ref={heading} tabIndex={-1}>
+        My listings
+      </h1>
       <Link className="button button-primary" to="/listings/new">
         List an item
       </Link>

@@ -183,7 +183,7 @@ export default function ListingForm({ listing, notice = '', reload }: Props) {
     return target.photoId;
   }
 
-  async function uploadPhotos(id: string) {
+  async function uploadPhotos(id: string): Promise<'saved' | 'incomplete' | 'notSaved'> {
     const queue = photos.filter((photo) => photo.id === undefined);
     const uploaded = new Map<string, string>();
     for (const [position, photo] of queue.entries()) {
@@ -215,23 +215,30 @@ export default function ListingForm({ listing, notice = '', reload }: Props) {
       return { ...photo, attached, failed: !attached };
     });
     setPhotos(result);
-    return listed && result.every((photo) => photo.attached);
+    if (!listed) {
+      return 'notSaved';
+    }
+    return result.every((photo) => photo.attached) ? 'saved' : 'incomplete';
   }
 
   async function save(input: ListingInput) {
     const { id } =
       listing === undefined ? await listingService.create(input) : await listingService.replace(listing.id, input);
-    const complete = await uploadPhotos(id);
+    const outcome = await uploadPhotos(id);
     if (!mounted.current) {
       return;
     }
-    if (complete) {
+    if (outcome === 'saved') {
       const message = listing === undefined ? 'Your item is listed.' : 'Your changes are saved.';
       navigate('/listings', { state: { message } });
     } else if (listing === undefined) {
       navigate(`/listings/${id}/edit`, { replace: true, state: { photosFailed: true } });
     } else {
-      setStatus("Your changes were saved, but some photos weren't added.");
+      setStatus(
+        outcome === 'incomplete'
+          ? "Your changes were saved, but some photos weren't added."
+          : "Your changes were saved, but your photo changes weren't. Try again.",
+      );
     }
   }
 
@@ -415,11 +422,16 @@ export default function ListingForm({ listing, notice = '', reload }: Props) {
       <button type="submit" className="button button-primary" disabled={saving || addingPhotos}>
         {saving ? savingLabel : submitLabel}
       </button>
-      {listing !== undefined && (
-        <Link to="/listings" className="button button-secondary">
-          Cancel
-        </Link>
-      )}
+      {listing !== undefined &&
+        (saving ? (
+          <button type="button" className="button button-secondary" disabled>
+            Cancel
+          </button>
+        ) : (
+          <Link to="/listings" className="button button-secondary">
+            Cancel
+          </Link>
+        ))}
     </form>
   );
 }

@@ -1,5 +1,6 @@
-import { act, fireEvent, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import App from './App';
 import {
   choose,
   completeProfile,
@@ -15,10 +16,11 @@ import {
 } from './testSupport';
 
 const supabase = vi.hoisted(() => {
-  const listeners = new Set<(event: string, session: null) => void>();
+  type Listener = (event: string, session: { access_token: string } | null) => void;
+  const listeners = new Set<Listener>();
   const auth = {
     getSession: vi.fn(),
-    onAuthStateChange: vi.fn((listener: (event: string, session: null) => void) => {
+    onAuthStateChange: vi.fn((listener: Listener) => {
       listeners.add(listener);
       return { data: { subscription: { unsubscribe: () => listeners.delete(listener) } } };
     }),
@@ -27,7 +29,7 @@ const supabase = vi.hoisted(() => {
       return { error: null };
     }),
   };
-  return { auth, createClient: vi.fn(() => ({ auth })) };
+  return { auth, listeners, createClient: vi.fn(() => ({ auth })) };
 });
 
 vi.mock('@supabase/supabase-js', () => ({ createClient: supabase.createClient }));
@@ -352,11 +354,18 @@ describe('Withdrawing', () => {
     });
 
     const dialog = await openWithdraw();
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Withdraw listing' }));
+    const heading = screen.getByRole('heading', { level: 1 });
+    const focusedBehindDialog = vi.fn(() => document.querySelector('dialog') !== null);
+    heading.addEventListener('focus', focusedBehindDialog);
+    const confirm = within(dialog).getByRole('button', { name: 'Withdraw listing' });
+    confirm.focus();
+    fireEvent.click(confirm);
 
     expect(await screen.findByText('Traded')).toBeInTheDocument();
     expect(screen.getByRole('alert')).toHaveTextContent("This listing can't be withdrawn any more");
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await vi.waitFor(() => expect(heading).toHaveFocus());
+    expect(focusedBehindDialog.mock.results.map(({ value }) => value)).toEqual([false]);
   });
 
   it('keeps the dialog open with an error on any other failure, and can try again', async () => {
@@ -720,6 +729,57 @@ describe('Photo upload failures', () => {
     expect(sent(createKey)).toHaveLength(1);
   });
 
+  const createdWithoutPhotos = /^Your listing was created, but/;
+
+  async function createWithoutPhotos(handlers: Record<string, Handler>) {
+    serve({
+      [createKey]: () => json(own(), 201),
+      [getKey()]: () => json(editable({ photos: [] })),
+      ...uploading(['front.jpg']),
+      ...handlers,
+    });
+    await openCreate();
+    await fillForm();
+    submit();
+    await screen.findByText(createdWithoutPhotos);
+  }
+
+  it('does not repeat the missing photos message after a refresh', async () => {
+    await createWithoutPhotos({});
+
+    cleanup();
+    render(<App />);
+
+    expect(await screen.findByRole('textbox', { name: 'Title' })).toBeInTheDocument();
+    expect(screen.queryByText(createdWithoutPhotos)).not.toBeInTheDocument();
+  });
+
+  it('does not repeat the missing photos message after a conflict and reload', async () => {
+    await createWithoutPhotos({ [replaceKey]: () => json({}, 409) });
+    addPhotos('a.jpg');
+    await addedPhotos(1);
+    submit('Save changes');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Reload' }));
+
+    await addedPhotos(0);
+    expect(screen.queryByText(createdWithoutPhotos)).not.toBeInTheDocument();
+  });
+
+  it('uses a token refreshed during the upload, and disables Cancel until the save ends', async () => {
+    const replaced = deferred();
+    await openEdit({ [replaceKey]: replaced.handler, [photoListKey()]: () => json(editable()) });
+
+    submit('Save changes');
+    expect(await screen.findByRole('button', { name: 'Cancel' })).toBeDisabled();
+    act(() => supabase.listeners.forEach((listener) => listener('TOKEN_REFRESHED', { access_token: 'access-token-2' })));
+    replaced.resolve(editable());
+    await screen.findByText('Your changes are saved.');
+
+    const photoList = vi.mocked(fetch).mock.calls.find(([, init]) => String(init?.body).includes('photoIds'));
+    expect(photoList![1]!.headers).toMatchObject({ Authorization: 'Bearer access-token-2' });
+  });
+
   it('keeps a photo that failed on edit marked, and uploads only it when saved again', async () => {
     const failing = ['b.jpg'];
     await openEdit({ [replaceKey]: () => json(editable()), ...uploading(failing) });
@@ -753,7 +813,7 @@ describe('Photo upload failures', () => {
     await addedPhotos(3);
 
     submit('Save changes');
-    expect(await screen.findByText("Your changes were saved, but some photos weren't added.")).toBeInTheDocument();
+    expect(await screen.findByText("Your changes were saved, but your photo changes weren't. Try again.")).toBeInTheDocument();
     expect(screen.getByText('Not added')).toBeInTheDocument();
     submit('Save changes');
     await screen.findByText('Your changes are saved.');
@@ -768,7 +828,7 @@ describe('Photo upload failures', () => {
 
     submit('Save changes');
 
-    expect(await screen.findByText("Your changes were saved, but some photos weren't added.")).toBeInTheDocument();
+    expect(await screen.findByText("Your changes were saved, but your photo changes weren't. Try again.")).toBeInTheDocument();
     expect(window.location.pathname).toBe(`/listings/${bikeId}/edit`);
   });
 
@@ -781,7 +841,7 @@ describe('Photo upload failures', () => {
 
     submit('Save changes');
 
-    expect(await screen.findByText("Your changes were saved, but some photos weren't added.")).toBeInTheDocument();
+    expect(await screen.findByText("Your changes were saved, but your photo changes weren't. Try again.")).toBeInTheDocument();
     expect(sent(photoListKey())).toEqual([]);
   });
 });

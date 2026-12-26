@@ -1,5 +1,5 @@
-import { type ReactNode } from 'react';
-import { Link, useLocation, useParams } from 'react-router';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { isNotFound } from './api';
 import ListingForm from './ListingForm';
 import { uuid } from './listings';
@@ -20,7 +20,15 @@ function Loader({ id }: { id: string }) {
   const listingService = useListingService();
   const { profile } = useLoadedProfile();
   const { state } = useLocation() as { state: { photosFailed?: boolean } | null };
+  const navigate = useNavigate();
+  const [notice, setNotice] = useState(state?.photosFailed ? photosFailedNotice : undefined);
   const listing = useLoad(() => listingService.getOwnListing(id));
+
+  useEffect(() => {
+    if (state !== null) {
+      navigate('.', { replace: true, state: null });
+    }
+  }, [state, navigate]);
 
   if (listing.status === 'loading') {
     return (
@@ -45,8 +53,11 @@ function Loader({ id }: { id: string }) {
     <Editing>
       <ListingForm
         listing={listing.data}
-        notice={state?.photosFailed ? photosFailedNotice : undefined}
-        reload={listing.retry}
+        notice={notice}
+        reload={() => {
+          setNotice(undefined);
+          listing.retry();
+        }}
       />
     </Editing>
   );
@@ -67,7 +78,9 @@ function Unavailable() {
   return (
     <div className="narrow">
       <h1 tabIndex={-1}>This listing can&apos;t be edited</h1>
-      <Link to="/listings">My listings</Link>
+      <Link className="inline-link" to="/listings">
+        My listings
+      </Link>
     </div>
   );
 }

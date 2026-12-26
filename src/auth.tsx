@@ -1,5 +1,5 @@
 import { createClient, type Session, type SupabaseClient } from '@supabase/supabase-js';
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useConfig } from './config';
 
 export type AuthStatus = 'loading' | 'signedIn' | 'signedOut';
@@ -10,7 +10,7 @@ export type SignUpResult = { ok: true; outcome: 'signedIn' | 'confirmationSent' 
 
 export interface Auth {
   status: AuthStatus;
-  accessToken: string | null;
+  currentAccessToken: () => string | null;
   signUp: (email: string, password: string) => Promise<SignUpResult>;
   resendConfirmation: (email: string) => Promise<AuthResult>;
   signIn: (email: string, password: string) => Promise<AuthResult>;
@@ -85,6 +85,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const { supabaseUrl, supabaseAnonKey } = useConfig();
   const client = getClient(supabaseUrl, supabaseAnonKey);
   const [session, setSession] = useState<Session | null | undefined>(undefined);
+  const accessToken = useRef<string | null>(null);
+
+  useLayoutEffect(() => {
+    accessToken.current = session?.access_token ?? null;
+  }, [session]);
 
   useEffect(() => {
     let active = true;
@@ -105,7 +110,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const auth: Auth = {
     status: session === undefined ? 'loading' : session === null ? 'signedOut' : 'signedIn',
-    accessToken: session?.access_token ?? null,
+    currentAccessToken: () => accessToken.current,
     signUp: async (email, password) => {
       const result = await run(() =>
         client.auth.signUp({ email, password, options: { emailRedirectTo: `${window.location.origin}/` } }),

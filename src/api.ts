@@ -71,11 +71,11 @@ export function isConflict(error: unknown): boolean {
 }
 
 export function useRequest(baseUrl: string) {
-  const { accessToken, signOut } = useAuth();
+  const { currentAccessToken, signOut } = useAuth();
 
   return async function send<T>(path: string, method?: string, body?: unknown): Promise<T> {
     try {
-      return await request<T>(baseUrl, accessToken ?? '', path, method, body);
+      return await request<T>(baseUrl, currentAccessToken() ?? '', path, method, body);
     } catch (error) {
       if (isUnauthorized(error)) {
         void signOut();
