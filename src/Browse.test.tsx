@@ -104,7 +104,7 @@ function requested(): string[] {
 function deferred() {
   let resolve: (response: Response) => void = () => {};
   const response = new Promise<Response>((done) => (resolve = done));
-  return { handler: () => response, resolve: (body: unknown) => resolve(json(body)) };
+  return { handler: () => response, resolve: (body: unknown, status?: number) => resolve(json(body, status)) };
 }
 
 function choose(label: string, value: string) {
@@ -239,14 +239,16 @@ describe('Browse results', () => {
   });
 
   it('shows Loading, then a failure that can be retried', async () => {
+    const first = deferred();
     let attempts = 0;
     serve({
-      [browseKey()]: () => (++attempts === 1 ? json({}, 500) : json({ items: [card()], nextCursor: null })),
+      [browseKey()]: () => (++attempts === 1 ? first.handler() : json({ items: [card()], nextCursor: null })),
     });
     renderAt('/browse');
 
     await screen.findByRole('heading', { name: 'Browse' });
     expect(screen.getByText('Loading…')).toBeInTheDocument();
+    first.resolve({}, 500);
     expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't load listings.");
 
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
