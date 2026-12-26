@@ -25,7 +25,12 @@ export default function Shell() {
             <>
               {showLinks && (
                 <>
-                  {showHome && <NavLink to="/">Home</NavLink>}
+                  {showHome && (
+                    <>
+                      <NavLink to="/">Home</NavLink>
+                      <NavLink to="/browse">Browse</NavLink>
+                    </>
+                  )}
                   <NavLink to="/profile">Profile</NavLink>
                 </>
               )}

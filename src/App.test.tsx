@@ -2,12 +2,21 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { StrictMode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from './App';
+import {
+  completeProfile,
+  json,
+  renderAt,
+  session,
+  stubServer,
+  userServiceUrl,
+  validConfig,
+  zurich,
+  type Handler,
+} from './testSupport';
 
 type AuthListener = (event: string, session: FakeSession | null) => void;
 
-interface FakeSession {
-  access_token: string;
-}
+type FakeSession = typeof session;
 
 const supabase = vi.hoisted(() => {
   const listeners = new Set<AuthListener>();
@@ -33,46 +42,9 @@ const supabase = vi.hoisted(() => {
 
 vi.mock('@supabase/supabase-js', () => ({ createClient: supabase.createClient }));
 
-const userServiceUrl = 'https://user-service-qa.onrender.com';
-
-const validConfig = {
-  environment: 'qa',
-  supabaseUrl: 'https://qa-project.supabase.co',
-  supabaseAnonKey: 'qa-anon-key',
-  userServiceUrl,
-};
-
-const session: FakeSession = { access_token: 'access-token-1' };
-
-const zurich = { id: 'city-zurich', name: 'Zürich', region: 'Zurich', countryCode: 'CH' };
 const zug = { id: 'city-zug', name: 'Zug', region: null, countryCode: 'CH' };
 
-const completeProfile = { id: 'user-1', displayName: 'Ada', radiusKm: 40, city: zurich, onboarded: true };
 const newProfile = { id: 'user-1', displayName: null, radiusKm: 25, city: null, onboarded: true };
-
-type Handler = (init?: RequestInit) => Response | Promise<Response>;
-
-function json(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
-}
-
-function stubServer(handlers: Record<string, Handler> = {}, config: object = validConfig) {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-      const url = String(input);
-      if (url === '/config.json') {
-        return json(config);
-      }
-      const key = `${init?.method ?? 'GET'} ${url.replace(userServiceUrl, '')}`;
-      const handler = handlers[key];
-      if (handler === undefined) {
-        throw new Error(`Unexpected request ${key}`);
-      }
-      return handler(init);
-    }),
-  );
-}
 
 function stubConfigResponse(body: string, status = 200) {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(body, { status })));
@@ -95,11 +67,6 @@ function cityRequests(): string[] {
     .mocked(fetch)
     .mock.calls.map(([input]) => String(input))
     .filter((url) => url.includes('/v1/cities'));
-}
-
-function renderAt(path: string) {
-  window.history.pushState({}, '', path);
-  render(<App />);
 }
 
 beforeEach(() => {
@@ -159,6 +126,7 @@ describe('App at boot', () => {
     ['the body is not valid JSON', '<!doctype html><html></html>', 200],
     ['a key is missing', JSON.stringify({ ...validConfig, supabaseAnonKey: undefined }), 200],
     ['a key is empty', JSON.stringify({ ...validConfig, userServiceUrl: '' }), 200],
+    ['the listing-service URL is missing', JSON.stringify({ ...validConfig, listingServiceUrl: undefined }), 200],
     ['a key is not a string', JSON.stringify({ ...validConfig, supabaseUrl: 42 }), 200],
     ['the environment is unknown', JSON.stringify({ ...validConfig, environment: 'staging' }), 200],
   ])('shows the configuration error screen when %s', async (_case, body, status) => {

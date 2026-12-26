@@ -29,6 +29,7 @@ const validConfig = {
   supabaseUrl: 'https://qa-project.supabase.co',
   supabaseAnonKey: 'qa-anon-key',
   userServiceUrl,
+  listingServiceUrl: 'https://listing-service-qa.onrender.com',
 };
 
 const session: FakeSession = { access_token: 'access-token-1' };

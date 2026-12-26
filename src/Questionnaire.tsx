@@ -2,7 +2,8 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useLoadedProfile } from './profile';
 import { roundLimit, splitRounds } from './splitRounds';
-import { isUnauthorized, useUserService, type CategoryNode } from './userService';
+import { isUnauthorized } from './api';
+import { useUserService, type CategoryNode } from './userService';
 import { usePageTitle } from './usePageTitle';
 
 interface Group {

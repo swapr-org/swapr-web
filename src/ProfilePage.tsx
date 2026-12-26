@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { isComplete, useLoadedProfile } from './profile';
-import { isUnauthorized, UserServiceError, useUserService, type City } from './userService';
+import { isUnauthorized, ServiceError } from './api';
+import { useUserService, type City } from './userService';
 import { usePageTitle } from './usePageTitle';
 
 const minimumQueryLength = 2;
@@ -174,7 +175,7 @@ export default function ProfilePage() {
     if (isUnauthorized(error)) {
       return;
     }
-    const errors = error instanceof UserServiceError ? error.fieldErrors : [];
+    const errors = error instanceof ServiceError ? error.fieldErrors : [];
     const placed: FieldErrors = {};
     for (const { field, message } of errors) {
       if (isFormField(field)) {

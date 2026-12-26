@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useEffectEvent, useState, type ReactNode } from 'react';
 import { useAuth } from './auth';
-import { isUnauthorized, useUserService, type Profile } from './userService';
+import { isUnauthorized } from './api';
+import { useUserService, type Profile } from './userService';
 
 export type ProfileState =
   | { status: 'loading' }

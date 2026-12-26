@@ -1,4 +1,4 @@
-import { useAuth } from './auth';
+import { useRequest } from './api';
 import { useConfig } from './config';
 
 export interface City {
@@ -6,6 +6,14 @@ export interface City {
   name: string;
   region: string | null;
   countryCode: string;
+  latitude: number;
+  longitude: number;
+}
+
+export interface PublicProfile {
+  id: string;
+  displayName: string;
+  city: { name: string };
 }
 
 export interface Profile {
@@ -29,108 +37,17 @@ export interface ProfileUpdate {
   radiusKm: number;
 }
 
-export interface FieldError {
-  field: string;
-  message: string;
-}
-
-export type UserServiceErrorKind = 'unauthorized' | 'validation' | 'failure';
-
-export class UserServiceError extends Error {
-  readonly kind: UserServiceErrorKind;
-  readonly fieldErrors: FieldError[];
-
-  constructor(kind: UserServiceErrorKind, fieldErrors: FieldError[] = []) {
-    super(`user-service request failed: ${kind}`);
-    this.kind = kind;
-    this.fieldErrors = fieldErrors;
-  }
-}
-
-async function request<T>(baseUrl: string, accessToken: string, path: string, method = 'GET', body?: unknown): Promise<T> {
-  const headers: Record<string, string> = { Authorization: `Bearer ${accessToken}` };
-  if (body !== undefined) {
-    headers['Content-Type'] = 'application/json';
-  }
-  let response: Response;
-  try {
-    response = await fetch(`${baseUrl}${path}`, {
-      method,
-      headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
-  } catch {
-    throw new UserServiceError('failure');
-  }
-  if (response.status === 401) {
-    throw new UserServiceError('unauthorized');
-  }
-  const payload: unknown = await response.json().catch(() => undefined);
-  if (response.status === 400) {
-    const errors = (payload as { errors?: unknown } | undefined)?.errors;
-    if (Array.isArray(errors)) {
-      throw new UserServiceError('validation', errors as FieldError[]);
-    }
-  }
-  if (!response.ok || payload === undefined) {
-    throw new UserServiceError('failure');
-  }
-  return payload as T;
-}
-
-export function getProfile(baseUrl: string, accessToken: string): Promise<Profile> {
-  return request(baseUrl, accessToken, '/v1/users/me');
-}
-
-export function updateProfile(baseUrl: string, accessToken: string, update: ProfileUpdate): Promise<Profile> {
-  return request(baseUrl, accessToken, '/v1/users/me', 'PUT', update);
-}
-
-export function searchCities(baseUrl: string, accessToken: string, query: string): Promise<City[]> {
-  return request(baseUrl, accessToken, `/v1/cities?query=${encodeURIComponent(query)}`);
-}
-
-export function getTaxonomy(baseUrl: string, accessToken: string): Promise<CategoryNode[]> {
-  return request(baseUrl, accessToken, '/v1/taxonomy');
-}
-
-export function getInterests(baseUrl: string, accessToken: string): Promise<{ categoryIds: string[] }> {
-  return request(baseUrl, accessToken, '/v1/users/me/interests');
-}
-
-export function replaceInterests(
-  baseUrl: string,
-  accessToken: string,
-  categoryIds: string[],
-): Promise<{ categoryIds: string[] }> {
-  return request(baseUrl, accessToken, '/v1/users/me/interests', 'PUT', { categoryIds });
-}
-
-export function isUnauthorized(error: unknown): boolean {
-  return error instanceof UserServiceError && error.kind === 'unauthorized';
-}
-
 export function useUserService() {
-  const { userServiceUrl } = useConfig();
-  const { accessToken, signOut } = useAuth();
-
-  async function call<T>(run: (baseUrl: string, token: string) => Promise<T>): Promise<T> {
-    try {
-      return await run(userServiceUrl, accessToken ?? '');
-    } catch (error) {
-      if (isUnauthorized(error)) {
-        void signOut();
-      }
-      throw error;
-    }
-  }
+  const send = useRequest(useConfig().userServiceUrl);
 
   return {
-    getProfile: () => call(getProfile),
-    updateProfile: (update: ProfileUpdate) => call((baseUrl, token) => updateProfile(baseUrl, token, update)),
-    getTaxonomy: () => call(getTaxonomy),
-    getInterests: () => call(getInterests),
-    replaceInterests: (categoryIds: string[]) => call((baseUrl, token) => replaceInterests(baseUrl, token, categoryIds)),
-    searchCities: (query: string) => call((baseUrl, token) => searchCities(baseUrl, token, query)),
+    getProfile: () => send<Profile>('/v1/users/me'),
+    updateProfile: (update: ProfileUpdate) => send<Profile>('/v1/users/me', 'PUT', update),
+    getPublicProfile: (id: string) => send<PublicProfile>(`/v1/users/${id}`),
+    getTaxonomy: () => send<CategoryNode[]>('/v1/taxonomy'),
+    getInterests: () => send<{ categoryIds: string[] }>('/v1/users/me/interests'),
+    replaceInterests: (categoryIds: string[]) =>
+      send<{ categoryIds: string[] }>('/v1/users/me/interests', 'PUT', { categoryIds }),
+    searchCities: (query: string) => send<City[]>(`/v1/cities?query=${encodeURIComponent(query)}`),
   };
 }
