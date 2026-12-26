@@ -1,15 +1,13 @@
 import { useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router';
 import { isNotFound } from './api';
-import { conditionLabels, distanceText, ListingPhoto } from './listings';
+import { conditionLabels, distanceText, ListingPhoto, uuid } from './listings';
 import { useListingService, type ListingDetail, type Photo } from './listingService';
 import LoadFailed from './LoadFailed';
 import { useLoadedProfile } from './profile';
 import { useLoad } from './useLoad';
 import { usePageTitle } from './usePageTitle';
 import { useUserService } from './userService';
-
-const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function Gallery({ photos, title }: { photos: Photo[]; title: string }) {
   const [current, setCurrent] = useState(0);

@@ -5,7 +5,7 @@ export interface FieldError {
   message: string;
 }
 
-export type ServiceErrorKind = 'unauthorized' | 'validation' | 'notFound' | 'failure';
+export type ServiceErrorKind = 'unauthorized' | 'validation' | 'notFound' | 'conflict' | 'failure';
 
 export class ServiceError extends Error {
   readonly kind: ServiceErrorKind;
@@ -39,6 +39,12 @@ async function request<T>(baseUrl: string, accessToken: string, path: string, me
   if (response.status === 404) {
     throw new ServiceError('notFound');
   }
+  if (response.status === 409) {
+    throw new ServiceError('conflict');
+  }
+  if (response.status === 204) {
+    return undefined as T;
+  }
   const payload: unknown = await response.json().catch(() => undefined);
   if (response.status === 400) {
     const errors = (payload as { errors?: unknown } | undefined)?.errors;
@@ -60,12 +66,16 @@ export function isNotFound(error: unknown): boolean {
   return error instanceof ServiceError && error.kind === 'notFound';
 }
 
+export function isConflict(error: unknown): boolean {
+  return error instanceof ServiceError && error.kind === 'conflict';
+}
+
 export function useRequest(baseUrl: string) {
-  const { accessToken, signOut } = useAuth();
+  const { currentAccessToken, signOut } = useAuth();
 
   return async function send<T>(path: string, method?: string, body?: unknown): Promise<T> {
     try {
-      return await request<T>(baseUrl, accessToken ?? '', path, method, body);
+      return await request<T>(baseUrl, currentAccessToken() ?? '', path, method, body);
     } catch (error) {
       if (isUnauthorized(error)) {
         void signOut();

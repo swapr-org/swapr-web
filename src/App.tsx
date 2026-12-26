@@ -9,6 +9,9 @@ import Questionnaire from './Questionnaire';
 import ProfilePage from './ProfilePage';
 import BrowsePage from './BrowsePage';
 import ListingPage from './ListingPage';
+import MyListingsPage from './MyListingsPage';
+import NewListingPage from './NewListingPage';
+import EditListingPage from './EditListingPage';
 import { ProfileProvider } from './profile';
 import Shell from './Shell';
 
@@ -49,6 +52,9 @@ export default function App() {
                       <Route element={<CompleteProfileOnly />}>
                         <Route index element={<HomePage />} />
                         <Route path="browse" element={<BrowsePage />} />
+                        <Route path="listings" element={<MyListingsPage />} />
+                        <Route path="listings/new" element={<NewListingPage />} />
+                        <Route path="listings/:id/edit" element={<EditListingPage />} />
                         <Route path="listings/:id" element={<ListingPage />} />
                         <Route path="*" element={<NotFoundPage />} />
                       </Route>

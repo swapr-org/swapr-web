@@ -19,9 +19,11 @@ interface Props {
   roots: CategoryNode[];
   path: CategoryNode[];
   pick: (id: string | null) => void;
+  emptyLabel?: string;
+  errorId?: string;
 }
 
-export default function CategoryFilter({ roots, path, pick }: Props) {
+export default function CategoryFilter({ roots, path, pick, emptyLabel = 'All', errorId }: Props) {
   return (
     <div className="filter">
       {levelLabels.map((label, level) => {
@@ -35,9 +37,11 @@ export default function CategoryFilter({ roots, path, pick }: Props) {
             <select
               id={`category-${level}`}
               value={path[level]?.id ?? ''}
+              aria-invalid={errorId !== undefined || undefined}
+              aria-describedby={errorId}
               onChange={(event) => pick(event.target.value || (path[level - 1]?.id ?? null))}
             >
-              <option value="">All</option>
+              <option value="">{emptyLabel}</option>
               {options.map((node) => (
                 <option key={node.id} value={node.id}>
                   {node.name}

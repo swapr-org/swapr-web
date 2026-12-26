@@ -51,6 +51,9 @@ Sign-in uses Supabase Auth through `@supabase/supabase-js`, created from `supaba
 | `/reset-password` | Anyone with a reset link | Outside both guards, so the session the emailed link creates stays. Shows an expired message when the link is bad or used. |
 | `/profile` | Signed-in users | Reachable with an incomplete profile. |
 | `/browse` | Signed-in users with a complete profile | Listings within the profile's radius of its city, nearest first, with a category filter kept in `?category=`. |
+| `/listings` | Signed-in users with a complete profile | "My listings": the user's own listings in every status, with edit and withdraw for available ones. |
+| `/listings/new` | Signed-in users with a complete profile | "List an item". Photos are redrawn in the browser as JPEG, at most 2048 px on the longest side, and uploaded straight to the photo bucket. |
+| `/listings/:id/edit` | Signed-in users with a complete profile | "Edit listing", for the user's own available listings. |
 | `/listings/:id` | Signed-in users with a complete profile | One listing with its photos and its owner's public profile. |
 | `/` and any other path | Signed-in users with a complete profile | Unknown paths show "Page not found". |
 
@@ -61,6 +64,7 @@ A signed-out visitor on any other path is sent to `/sign-in`. After signing in, 
 - **Supabase**, in each project, under Authentication → Sign In / Providers: **Allow new users to sign up** is on. **Confirm email** is on in prod, so sign-up there shows a "confirmation link sent" message, and off in QA, so sign-up signs the user in at once. Sign-in never asks for confirmation.
 - **Supabase**, in each project, under Authentication → URL Configuration → Redirect URLs: `http://localhost:5173/**`, `https://swapr-web-qa.pages.dev/**` and `https://swapr-web-prod.pages.dev/**`, so confirmation and password-reset links can return to the app.
 - **`user-service`** and **`listing-service`**: each one's `CORS_ALLOWED_ORIGINS` includes the app's origin in each environment: `http://localhost:5173` locally, and the `swapr-web-qa.pages.dev` and `swapr-web-prod.pages.dev` URLs in QA and prod.
+- **S3**: each photo bucket's CORS rules allow `PUT` with the headers `Content-Type` and `If-None-Match` from the app origins that use it: `http://localhost:5173` and `https://swapr-web-qa.pages.dev` for the QA bucket, `https://swapr-web-prod.pages.dev` for the prod bucket.
 
 ## Pipeline
 
