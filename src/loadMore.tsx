@@ -7,6 +7,10 @@ interface Page<T> {
   nextCursor: string | null;
 }
 
+export function countText(count: number, added: boolean) {
+  return `${count} ${added ? 'more ' : ''}${count === 1 ? 'listing' : 'listings'} loaded`;
+}
+
 export function useLoadMore<T>(first: Page<T>, fetchPage: (cursor: string | null) => Promise<Page<T>>) {
   const [page, setPage] = useState(first);
   const [more, setMore] = useState<MoreState>({ status: 'idle' });
@@ -39,11 +43,6 @@ export function LoadMore({ more, nextCursor, loadMore }: {
 }) {
   return (
     <>
-      <p className="visually-hidden" role="status">
-        {more.status === 'idle' && more.added !== undefined
-          ? `${more.added} more ${more.added === 1 ? 'listing' : 'listings'} loaded`
-          : ''}
-      </p>
       {more.status === 'failed' && (
         <p className="error" role="alert">
           Couldn&apos;t load more listings.

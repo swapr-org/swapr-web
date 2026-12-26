@@ -499,14 +499,14 @@ a {
 .thumbnail {
   width: 5rem;
   padding: var(--space-half);
-  border: 2px solid var(--color-border);
+  border: 2px solid var(--color-control-border);
   border-radius: var(--radius-sm);
   background-color: var(--color-surface);
   cursor: pointer;
 }
 
 .thumbnail:hover {
-  border-color: var(--color-control-border);
+  border-color: var(--color-accent);
 }
 
 .thumbnail:active {
@@ -515,6 +515,7 @@ a {
 
 .thumbnail[aria-current='true'] {
   border-color: var(--color-accent);
+  box-shadow: inset 0 0 0 2px var(--color-accent);
 }
 
 .description {

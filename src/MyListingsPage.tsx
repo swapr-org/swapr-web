@@ -4,7 +4,7 @@ import { isConflict, isUnauthorized } from './api';
 import { ListingPhoto, statusLabels, valueBandLabels } from './listings';
 import { useListingService, type OwnListing, type OwnListingPage } from './listingService';
 import LoadFailed from './LoadFailed';
-import { LoadMore, useLoadMore } from './loadMore';
+import { countText, LoadMore, useLoadMore } from './loadMore';
 import { useLoad } from './useLoad';
 import { usePageTitle } from './usePageTitle';
 
@@ -164,6 +164,9 @@ function Rows({ first, notify, reload }: {
           <Row key={listing.id} listing={listing} askToWithdraw={() => ask(listing)} />
         ))}
       </ul>
+      <p className="visually-hidden" role="status">
+        {page.more.status === 'idle' && page.more.added !== undefined ? countText(page.more.added, true) : ''}
+      </p>
       <LoadMore {...page} />
       {asked !== null && (
         <WithdrawDialog

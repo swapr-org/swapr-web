@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   choose,
@@ -91,6 +91,10 @@ function serve(handlers: Record<string, Handler>) {
     'GET /v1/taxonomy': () => json(taxonomy),
     ...handlers,
   });
+}
+
+function resultsStatus() {
+  return within(screen.getByRole('main')).getByRole('status');
 }
 
 beforeEach(() => {
@@ -189,7 +193,7 @@ describe('Browse results', () => {
 
     expect(await screen.findByRole('link', { name: /Desk lamp/ })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Road bike/ })).toBeInTheDocument();
-    expect(screen.getByText('1 more listing loaded')).toHaveAttribute('role', 'status');
+    expect(resultsStatus()).toHaveTextContent('1 more listing loaded');
     expect(screen.queryByRole('button', { name: /Load/ })).not.toBeInTheDocument();
   });
 
@@ -213,14 +217,16 @@ describe('Browse results', () => {
   });
 
   it('shows Loading, then a failure that can be retried', async () => {
+    const first = deferred();
     let attempts = 0;
     serve({
-      [browseKey()]: () => (++attempts === 1 ? json({}, 500) : json({ items: [card()], nextCursor: null })),
+      [browseKey()]: () => (++attempts === 1 ? first.handler() : json({ items: [card()], nextCursor: null })),
     });
     renderAt('/browse');
 
     await screen.findByRole('heading', { name: 'Browse' });
     expect(screen.getByText('Loading…')).toBeInTheDocument();
+    first.resolve({}, 500);
     expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't load listings.");
 
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
@@ -249,7 +255,8 @@ describe('Browse results', () => {
     serve({ [browseKey('&categoryId=books')]: page([]), [browseKey()]: page([card()]) });
     renderAt('/browse?category=books');
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Clear the category' }));
+    expect(await screen.findByText('No listings in this category within 40 km of Zürich.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear the category' }));
 
     expect(await screen.findByRole('link', { name: /Road bike/ })).toBeInTheDocument();
     expect(window.location.search).toBe('');
@@ -288,6 +295,29 @@ describe('Category filter', () => {
     choose('Topic', '');
     expect(window.location.search).toBe('');
     expect(screen.queryByRole('combobox', { name: 'Subtopic' })).not.toBeInTheDocument();
+  });
+
+  it('announces loading, loaded and empty results in one status region when the category changes', async () => {
+    const electronics = deferred();
+    serve({
+      [browseKey()]: page([card(), lamp]),
+      [browseKey('&categoryId=electronics')]: electronics.handler,
+      [browseKey('&categoryId=books')]: page([]),
+    });
+    renderAt('/browse');
+    await screen.findByRole('combobox', { name: 'Topic' });
+    const status = resultsStatus();
+    await waitFor(() => expect(status).toHaveTextContent('2 listings loaded'));
+
+    choose('Topic', 'electronics');
+    expect(status).toHaveTextContent('Loading…');
+
+    electronics.resolve({ items: [card()], nextCursor: null });
+    await waitFor(() => expect(status).toHaveTextContent('1 listing loaded'));
+
+    choose('Topic', 'books');
+    await waitFor(() => expect(status).toHaveTextContent('No listings in this category within 40 km of Zürich.'));
+    expect(status).toBeInTheDocument();
   });
 
   it('restores the selects and results from the URL', async () => {
