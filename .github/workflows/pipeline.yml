@@ -41,6 +41,7 @@ jobs:
       SUPABASE_URL: ${{ vars.SUPABASE_URL }}
       SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
       USER_SERVICE_URL: ${{ vars.USER_SERVICE_URL }}
+      LISTING_SERVICE_URL: ${{ vars.LISTING_SERVICE_URL }}
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -53,7 +54,8 @@ jobs:
           --arg supabaseUrl "$SUPABASE_URL"
           --arg supabaseAnonKey "$SUPABASE_ANON_KEY"
           --arg userServiceUrl "$USER_SERVICE_URL"
-          '{environment: $environment, supabaseUrl: $supabaseUrl, supabaseAnonKey: $supabaseAnonKey, userServiceUrl: $userServiceUrl}'
+          --arg listingServiceUrl "$LISTING_SERVICE_URL"
+          '{environment: $environment, supabaseUrl: $supabaseUrl, supabaseAnonKey: $supabaseAnonKey, userServiceUrl: $userServiceUrl, listingServiceUrl: $listingServiceUrl}'
           > dist/config.json
       - uses: actions/setup-node@v5
         with:
@@ -67,8 +69,9 @@ jobs:
         run: |
           for attempt in $(seq 1 12); do
             if curl -fsS "https://${PAGES_PROJECT}.pages.dev/config.json" -o deployed.json \
-              && jq -e --arg env "$APP_ENVIRONMENT" --arg url "$SUPABASE_URL" \
-                '.environment == $env and .supabaseUrl == $url' deployed.json > /dev/null; then
+              && jq -e --arg env "$APP_ENVIRONMENT" --arg url "$SUPABASE_URL" --arg listings "$LISTING_SERVICE_URL" \
+                '.environment == $env and .supabaseUrl == $url and .listingServiceUrl != "" and .listingServiceUrl == $listings' \
+                deployed.json > /dev/null; then
               echo "Deployed config matches ${APP_ENVIRONMENT}"
               exit 0
             fi
@@ -90,6 +93,7 @@ jobs:
       SUPABASE_URL: ${{ vars.SUPABASE_URL }}
       SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
       USER_SERVICE_URL: ${{ vars.USER_SERVICE_URL }}
+      LISTING_SERVICE_URL: ${{ vars.LISTING_SERVICE_URL }}
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -102,7 +106,8 @@ jobs:
           --arg supabaseUrl "$SUPABASE_URL"
           --arg supabaseAnonKey "$SUPABASE_ANON_KEY"
           --arg userServiceUrl "$USER_SERVICE_URL"
-          '{environment: $environment, supabaseUrl: $supabaseUrl, supabaseAnonKey: $supabaseAnonKey, userServiceUrl: $userServiceUrl}'
+          --arg listingServiceUrl "$LISTING_SERVICE_URL"
+          '{environment: $environment, supabaseUrl: $supabaseUrl, supabaseAnonKey: $supabaseAnonKey, userServiceUrl: $userServiceUrl, listingServiceUrl: $listingServiceUrl}'
           > dist/config.json
       - uses: actions/setup-node@v5
         with:
@@ -116,8 +121,9 @@ jobs:
         run: |
           for attempt in $(seq 1 12); do
             if curl -fsS "https://${PAGES_PROJECT}.pages.dev/config.json" -o deployed.json \
-              && jq -e --arg env "$APP_ENVIRONMENT" --arg url "$SUPABASE_URL" \
-                '.environment == $env and .supabaseUrl == $url' deployed.json > /dev/null; then
+              && jq -e --arg env "$APP_ENVIRONMENT" --arg url "$SUPABASE_URL" --arg listings "$LISTING_SERVICE_URL" \
+                '.environment == $env and .supabaseUrl == $url and .listingServiceUrl != "" and .listingServiceUrl == $listings' \
+                deployed.json > /dev/null; then
               echo "Deployed config matches ${APP_ENVIRONMENT}"
               exit 0
             fi

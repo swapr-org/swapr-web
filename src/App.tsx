@@ -7,6 +7,8 @@ import { ForgotPasswordPage, ResetPasswordPage, SignInPage, SignUpPage } from '.
 import { ConfigError, HomePage, NotFoundPage } from './pages';
 import Questionnaire from './Questionnaire';
 import ProfilePage from './ProfilePage';
+import BrowsePage from './BrowsePage';
+import ListingPage from './ListingPage';
 import { ProfileProvider } from './profile';
 import Shell from './Shell';
 
@@ -46,6 +48,8 @@ export default function App() {
                       <Route path="profile" element={<ProfilePage />} />
                       <Route element={<CompleteProfileOnly />}>
                         <Route index element={<HomePage />} />
+                        <Route path="browse" element={<BrowsePage />} />
+                        <Route path="listings/:id" element={<ListingPage />} />
                         <Route path="*" element={<NotFoundPage />} />
                       </Route>
                     </Route>
