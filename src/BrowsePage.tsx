@@ -46,7 +46,9 @@ function Cards({
       {page.more.status === 'idle' && (
         <Announcement region={region}>
           <p className="visually-hidden">
-            {page.more.added === undefined ? countText(first.items.length, false) : countText(page.more.added, true)}
+            {page.more.added === undefined
+              ? countText(first.items.length, false, 'listing')
+              : countText(page.more.added, true, 'listing')}
           </p>
         </Announcement>
       )}
@@ -55,7 +57,7 @@ function Cards({
           <Card key={listing.id} listing={listing} />
         ))}
       </ul>
-      <LoadMore {...page} />
+      <LoadMore noun="listing" {...page} />
     </>
   );
 }

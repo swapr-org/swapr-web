@@ -127,6 +127,7 @@ describe('App at boot', () => {
     ['a key is missing', JSON.stringify({ ...validConfig, supabaseAnonKey: undefined }), 200],
     ['a key is empty', JSON.stringify({ ...validConfig, userServiceUrl: '' }), 200],
     ['the listing-service URL is missing', JSON.stringify({ ...validConfig, listingServiceUrl: undefined }), 200],
+    ['the chat-service URL is missing', JSON.stringify({ ...validConfig, chatServiceUrl: undefined }), 200],
     ['a key is not a string', JSON.stringify({ ...validConfig, supabaseUrl: 42 }), 200],
     ['the environment is unknown', JSON.stringify({ ...validConfig, environment: 'staging' }), 200],
   ])('shows the configuration error screen when %s', async (_case, body, status) => {

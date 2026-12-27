@@ -1,6 +1,7 @@
-import { useState, type ReactNode } from 'react';
-import { Link, useParams } from 'react-router';
-import { isNotFound } from './api';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Link, useNavigate, useParams } from 'react-router';
+import { isConflict, isNotFound, isUnauthorized } from './api';
+import { useChatService } from './chatService';
 import { conditionLabels, distanceText, ListingPhoto, uuid } from './listings';
 import { useListingService, type ListingDetail, type Photo } from './listingService';
 import LoadFailed from './LoadFailed';
@@ -60,6 +61,54 @@ function Owner({ id }: { id: string }) {
   );
 }
 
+function MessageOwner({ listingId }: { listingId: string }) {
+  const chatService = useChatService();
+  const navigate = useNavigate();
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const mounted = useRef(false);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
+  async function start() {
+    setPending(true);
+    setError(null);
+    try {
+      const conversation = await chatService.startConversation(listingId);
+      if (mounted.current) {
+        void navigate(`/inbox/${conversation.id}`);
+      }
+    } catch (failure) {
+      if (!isUnauthorized(failure)) {
+        setError(
+          isConflict(failure)
+            ? "This listing isn't available any more."
+            : "Couldn't open the conversation. Try again.",
+        );
+        setPending(false);
+      }
+    }
+  }
+
+  return (
+    <div className="message-owner">
+      <button type="button" className="button button-primary" disabled={pending} onClick={() => void start()}>
+        {pending ? 'Opening…' : 'Message owner'}
+      </button>
+      {error !== null && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
 function Details({ listing }: { listing: ListingDetail }) {
   usePageTitle(listing.title);
   const { profile } = useLoadedProfile();
@@ -73,6 +122,7 @@ function Details({ listing }: { listing: ListingDetail }) {
       {own ? <p className="intro">This is your listing</p> : <p>{distanceText(listing.distanceKm!)}</p>}
       <p className="hint">{listing.city.name}</p>
       <p className="description">{listing.description}</p>
+      {!own && <MessageOwner listingId={listing.id} />}
       {!own && <Owner id={listing.ownerId} />}
     </article>
   );

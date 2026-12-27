@@ -8,10 +8,18 @@ export interface AppConfig {
   supabaseAnonKey: string;
   userServiceUrl: string;
   listingServiceUrl: string;
+  chatServiceUrl: string;
 }
 
 const environments: readonly string[] = ['local', 'qa', 'prod'];
-const keys = ['environment', 'supabaseUrl', 'supabaseAnonKey', 'userServiceUrl', 'listingServiceUrl'] as const;
+const keys = [
+  'environment',
+  'supabaseUrl',
+  'supabaseAnonKey',
+  'userServiceUrl',
+  'listingServiceUrl',
+  'chatServiceUrl',
+] as const;
 
 function isAppConfig(value: unknown): value is AppConfig {
   if (typeof value !== 'object' || value === null) {
@@ -39,6 +47,7 @@ export async function loadConfig(): Promise<AppConfig> {
     supabaseAnonKey: body.supabaseAnonKey,
     userServiceUrl: body.userServiceUrl,
     listingServiceUrl: body.listingServiceUrl,
+    chatServiceUrl: body.chatServiceUrl,
   };
 }
 

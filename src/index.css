@@ -632,3 +632,111 @@ a {
     font-size: var(--font-xl);
   }
 }
+
+.message-owner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.inbox-row {
+  display: grid;
+  grid-template-columns: 5rem minmax(0, 1fr);
+  column-gap: var(--space-3);
+}
+
+.inbox-row > .photo {
+  grid-row: span 4;
+  align-self: start;
+}
+
+.preview {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.summary-title {
+  font-weight: 600;
+}
+
+.conversation {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  max-width: 40rem;
+  overflow-wrap: anywhere;
+}
+
+.conversation h1 {
+  margin-bottom: 0;
+}
+
+.about {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--control-height);
+  color: inherit;
+}
+
+a.about:hover {
+  color: var(--color-accent);
+}
+
+a.about:active {
+  color: var(--color-accent-hover);
+}
+
+.about > .photo {
+  flex: none;
+  width: 5rem;
+}
+
+.timeline {
+  position: relative;
+  max-height: 55vh;
+  overflow-y: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-surface);
+}
+
+.timeline ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-3);
+  list-style: none;
+}
+
+.message {
+  display: flex;
+  flex-direction: column;
+  max-width: 85%;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+
+.message-theirs {
+  align-self: flex-start;
+  background-color: var(--color-bg);
+}
+
+.message-own {
+  align-self: flex-end;
+  border-color: var(--color-accent);
+}
+
+.message-system {
+  align-self: center;
+  align-items: center;
+  border-color: transparent;
+  text-align: center;
+}
+
+.message-body {
+  white-space: pre-wrap;
+}
