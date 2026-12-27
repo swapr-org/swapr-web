@@ -30,6 +30,7 @@ const validConfig = {
   supabaseAnonKey: 'qa-anon-key',
   userServiceUrl,
   listingServiceUrl: 'https://listing-service-qa.onrender.com',
+  chatServiceUrl: 'https://chat-service-qa.onrender.com',
 };
 
 const session: FakeSession = { access_token: 'access-token-1' };

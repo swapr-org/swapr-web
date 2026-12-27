@@ -107,8 +107,10 @@ export function useListingService() {
       send<NearbyListingPage>(
         `/v1/listings?${parameters({ latitude, longitude, radiusKm, limit: pageSize, categoryId, cursor })}`,
       ),
-    getListing: (id: string, { latitude, longitude }: Point) =>
-      send<ListingDetail>(`/v1/listings/${id}?${parameters({ latitude, longitude })}`),
+    getListing: (id: string, point?: Point) =>
+      send<ListingDetail>(
+        `/v1/listings/${id}${point ? `?${parameters({ latitude: point.latitude, longitude: point.longitude })}` : ''}`,
+      ),
     create: (input: ListingInput) => send<OwnListing>('/v1/listings', 'POST', input),
     getOwnListing: (id: string) => send<OwnListing>(`/v1/listings/${id}`),
     replace: (id: string, input: ListingInput) => send<OwnListing>(`/v1/listings/${id}`, 'PUT', input),

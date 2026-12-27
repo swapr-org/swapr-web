@@ -5,6 +5,7 @@ import App from './App';
 
 export const userServiceUrl = 'https://user-service-qa.onrender.com';
 export const listingServiceUrl = 'https://listing-service-qa.onrender.com';
+export const chatServiceUrl = 'https://chat-service-qa.onrender.com';
 
 export const validConfig = {
   environment: 'qa',
@@ -12,6 +13,7 @@ export const validConfig = {
   supabaseAnonKey: 'qa-anon-key',
   userServiceUrl,
   listingServiceUrl,
+  chatServiceUrl,
 };
 
 export const session = { access_token: 'access-token-1' };

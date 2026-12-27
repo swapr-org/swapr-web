@@ -3,5 +3,6 @@
   "supabaseUrl": "https://<qa-project-ref>.supabase.co",
   "supabaseAnonKey": "<qa-supabase-anon-key>",
   "userServiceUrl": "http://localhost:8081",
-  "listingServiceUrl": "http://localhost:8082"
+  "listingServiceUrl": "http://localhost:8082",
+  "chatServiceUrl": "http://localhost:8084"
 }

@@ -165,9 +165,9 @@ function Rows({ first, notify, reload }: {
         ))}
       </ul>
       <p className="visually-hidden" role="status">
-        {page.more.status === 'idle' && page.more.added !== undefined ? countText(page.more.added, true) : ''}
+        {page.more.status === 'idle' && page.more.added !== undefined ? countText(page.more.added, true, 'listing') : ''}
       </p>
-      <LoadMore {...page} />
+      <LoadMore noun="listing" {...page} />
       {asked !== null && (
         <WithdrawDialog
           listing={asked}

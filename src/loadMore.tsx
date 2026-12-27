@@ -7,11 +7,11 @@ interface Page<T> {
   nextCursor: string | null;
 }
 
-export function countText(count: number, added: boolean) {
-  return `${count} ${added ? 'more ' : ''}${count === 1 ? 'listing' : 'listings'} loaded`;
+export function countText(count: number, added: boolean, noun: string) {
+  return `${count} ${added ? 'more ' : ''}${noun}${count === 1 ? '' : 's'} loaded`;
 }
 
-export function useLoadMore<T>(first: Page<T>, fetchPage: (cursor: string | null) => Promise<Page<T>>) {
+export function useLoadMore<T extends { id: string }>(first: Page<T>, fetchPage: (cursor: string | null) => Promise<Page<T>>) {
   const [page, setPage] = useState(first);
   const [more, setMore] = useState<MoreState>({ status: 'idle' });
 
@@ -19,8 +19,9 @@ export function useLoadMore<T>(first: Page<T>, fetchPage: (cursor: string | null
     setMore({ status: 'loading' });
     try {
       const next = await fetchPage(page.nextCursor);
-      setPage((current) => ({ items: [...current.items, ...next.items], nextCursor: next.nextCursor }));
-      setMore({ status: 'idle', added: next.items.length });
+      const added = next.items.filter((item) => !page.items.some((shown) => shown.id === item.id));
+      setPage((current) => ({ items: [...current.items, ...added], nextCursor: next.nextCursor }));
+      setMore({ status: 'idle', added: added.length });
     } catch {
       setMore({ status: 'failed' });
     }
@@ -36,7 +37,8 @@ export function useLoadMore<T>(first: Page<T>, fetchPage: (cursor: string | null
   return { ...page, more, loadMore, replaceItem };
 }
 
-export function LoadMore({ more, nextCursor, loadMore }: {
+export function LoadMore({ noun, more, nextCursor, loadMore }: {
+  noun: string;
   more: MoreState;
   nextCursor: string | null;
   loadMore: () => Promise<void>;
@@ -45,7 +47,7 @@ export function LoadMore({ more, nextCursor, loadMore }: {
     <>
       {more.status === 'failed' && (
         <p className="error" role="alert">
-          Couldn&apos;t load more listings.
+          Couldn&apos;t load more {noun}s.
         </p>
       )}
       {nextCursor !== null && (

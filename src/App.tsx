@@ -12,6 +12,8 @@ import ListingPage from './ListingPage';
 import MyListingsPage from './MyListingsPage';
 import NewListingPage from './NewListingPage';
 import EditListingPage from './EditListingPage';
+import InboxPage from './InboxPage';
+import ConversationPage from './ConversationPage';
 import { ProfileProvider } from './profile';
 import Shell from './Shell';
 
@@ -56,6 +58,8 @@ export default function App() {
                         <Route path="listings/new" element={<NewListingPage />} />
                         <Route path="listings/:id/edit" element={<EditListingPage />} />
                         <Route path="listings/:id" element={<ListingPage />} />
+                        <Route path="inbox" element={<InboxPage />} />
+                        <Route path="inbox/:id" element={<ConversationPage />} />
                         <Route path="*" element={<NotFoundPage />} />
                       </Route>
                     </Route>
