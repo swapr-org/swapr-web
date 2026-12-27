@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { isConflict, isNotFound, isUnauthorized } from './api';
 import { useChatService } from './chatService';
@@ -66,13 +66,23 @@ function MessageOwner({ listingId }: { listingId: string }) {
   const navigate = useNavigate();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const mounted = useRef(false);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   async function start() {
     setPending(true);
     setError(null);
     try {
       const conversation = await chatService.startConversation(listingId);
-      void navigate(`/inbox/${conversation.id}`);
+      if (mounted.current) {
+        void navigate(`/inbox/${conversation.id}`);
+      }
     } catch (failure) {
       if (!isUnauthorized(failure)) {
         setError(

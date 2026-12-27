@@ -145,6 +145,19 @@ describe('Message owner', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
+  it('leaves the user where they are when they have moved on before it opens', async () => {
+    const created = deferred();
+    serve({ [detailKey]: () => json(listing()), [start]: created.handler, [inboxKey]: inbox([]) });
+    renderAt(`/listings/${bikeId}`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Message owner' }));
+
+    goTo('/inbox');
+    await screen.findByText(/No conversations yet/);
+    await act(async () => created.resolve(conversation(), 201));
+
+    expect(window.location.pathname).toBe('/inbox');
+  });
+
   it("is not offered on the user's own listing", async () => {
     serve({ [detailKey]: () => json(listing({ ownerId: me })) });
     renderAt(`/listings/${bikeId}`);
@@ -376,6 +389,18 @@ describe('Conversation', () => {
     expect(items[100]).toHaveTextContent('Message 100');
   });
 
+  it("adds the timeline only once the other person's name is known, so the history is not announced", async () => {
+    const person = deferred();
+    serveConversation({ [messagesKey]: messages(message()), [graceKey]: person.handler });
+    renderAt(`/inbox/${chatId}`);
+    await screen.findByRole('textbox', { name: 'Message' });
+    expect(screen.queryByRole('log')).not.toBeInTheDocument();
+
+    person.resolve(grace);
+
+    expect(await screen.findByRole('log')).toHaveTextContent('Grace: Is it still available?');
+  });
+
   it('shows who sent each message and when, keeping line breaks', async () => {
     serveConversation({
       [messagesKey]: messages(
@@ -545,6 +570,33 @@ describe('Polling for new messages', () => {
     hideTab(false);
     await advance(0);
     expect(requestsTo(afterKey('m1'))).toBe(1);
+  });
+
+  it('polls with a refreshed session after the tab was hidden', async () => {
+    const tokens: unknown[] = [];
+    await openConversation({
+      [afterKey('m1')]: (init) => {
+        tokens.push(new Headers(init?.headers).get('Authorization'));
+        return json({ items: [] });
+      },
+    });
+    hideTab(true);
+    supabase.auth.getSession.mockResolvedValue({ data: { session: { access_token: 'refreshed' } }, error: null });
+
+    hideTab(false);
+    await advance(0);
+
+    expect(tokens).toEqual(['Bearer refreshed']);
+  });
+
+  it('counts a session that cannot be refreshed as a failed poll', async () => {
+    await openConversation();
+    supabase.auth.getSession.mockResolvedValue({ data: { session: null }, error: { status: 0 } });
+
+    await advance(3000);
+
+    expect(screen.getByRole('alert')).toHaveTextContent(trouble);
+    expect(requestsTo(afterKey('m1'))).toBe(0);
   });
 
   it('ends when the screen is left', async () => {

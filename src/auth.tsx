@@ -11,6 +11,7 @@ export type SignUpResult = { ok: true; outcome: 'signedIn' | 'confirmationSent' 
 export interface Auth {
   status: AuthStatus;
   currentAccessToken: () => string | null;
+  refreshAccessToken: () => Promise<void>;
   signUp: (email: string, password: string) => Promise<SignUpResult>;
   resendConfirmation: (email: string) => Promise<AuthResult>;
   signIn: (email: string, password: string) => Promise<AuthResult>;
@@ -111,6 +112,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const auth: Auth = {
     status: session === undefined ? 'loading' : session === null ? 'signedOut' : 'signedIn',
     currentAccessToken: () => accessToken.current,
+    refreshAccessToken: async () => {
+      const { data } = await client.auth.getSession();
+      if (data.session === null) {
+        throw new Error('session could not be refreshed');
+      }
+      accessToken.current = data.session.access_token;
+    },
     signUp: async (email, password) => {
       const result = await run(() =>
         client.auth.signUp({ email, password, options: { emailRedirectTo: `${window.location.origin}/` } }),

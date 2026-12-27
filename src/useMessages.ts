@@ -1,15 +1,20 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useAuth } from './auth';
 import { messagePageSize, useChatService, type Message } from './chatService';
 
 const pollDelayMs = 3000;
 
 export function useMessages(conversationId: string, initial: Message[]) {
+  const { refreshAccessToken } = useAuth();
   const chatService = useChatService();
   const [fetched, setFetched] = useState(initial);
   const [sent, setSent] = useState<Message[]>([]);
   const [failed, setFailed] = useState(false);
   const after = useRef(initial.at(-1)?.id);
-  const fetchNew = useEffectEvent(() => chatService.listMessages(conversationId, after.current));
+  const fetchNew = useEffectEvent(async () => {
+    await refreshAccessToken();
+    return chatService.listMessages(conversationId, after.current);
+  });
 
   useEffect(() => {
     let active = true;

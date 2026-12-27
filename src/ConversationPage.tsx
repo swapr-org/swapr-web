@@ -56,7 +56,7 @@ function Chat({ conversation, initial }: { conversation: Conversation; initial: 
           <ListingSummary listing={listing} />
         </Link>
       )}
-      <Timeline messages={messages} name={name} />
+      {person === undefined ? <p>Loading…</p> : <Timeline messages={messages} name={name} />}
       {failed && (
         <p className="error" role="alert">
           Couldn&apos;t check for new messages. Trying again…
