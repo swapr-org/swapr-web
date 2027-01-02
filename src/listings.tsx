@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router';
 import type { Condition, ListingCity, ListingStatus, ValueBand } from './listingService';
 
 export const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -39,4 +40,24 @@ export function ListingPhoto({ url, alt }: { url: string | undefined; alt: strin
     return <span className="photo photo-missing">No photo</span>;
   }
   return <img className="photo" src={url} alt={alt} onError={() => setFailedUrl(url)} />;
+}
+
+export function ListingCard({
+  listing,
+  photo,
+  distanceKm,
+}: {
+  listing: { id: string; title: string; condition: Condition; city: { name: string } };
+  photo: string | undefined;
+  distanceKm: number;
+}) {
+  return (
+    <Link className="card" to={`/listings/${listing.id}`}>
+      <ListingPhoto url={photo} alt={listing.title} />
+      <span className="card-title">{listing.title}</span>
+      <span>{conditionLabels[listing.condition]}</span>
+      <span className="hint">{listing.city.name}</span>
+      <span className="hint">{distanceText(distanceKm)}</span>
+    </Link>
+  );
 }

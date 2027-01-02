@@ -7,6 +7,8 @@ export const userServiceUrl = 'https://user-service-qa.onrender.com';
 export const listingServiceUrl = 'https://listing-service-qa.onrender.com';
 export const chatServiceUrl = 'https://chat-service-qa.onrender.com';
 
+export const feedServiceUrl = 'https://feed-service-qa.onrender.com';
+
 export const validConfig = {
   environment: 'qa',
   supabaseUrl: 'https://qa-project.supabase.co',
@@ -14,6 +16,7 @@ export const validConfig = {
   userServiceUrl,
   listingServiceUrl,
   chatServiceUrl,
+  feedServiceUrl,
 };
 
 export const session = { access_token: 'access-token-1' };
@@ -35,6 +38,10 @@ export function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 }
 
+export const feedKey = `GET ${feedServiceUrl}/v1/feed?limit=20`;
+
+const emptyFeed: Handler = () => json({ items: [], nextCursor: null });
+
 export function stubServer(handlers: Record<string, Handler> = {}, config: object = validConfig) {
   vi.stubGlobal(
     'fetch',
@@ -44,7 +51,7 @@ export function stubServer(handlers: Record<string, Handler> = {}, config: objec
         return json(config);
       }
       const key = `${init?.method ?? 'GET'} ${url.replace(userServiceUrl, '')}`;
-      const handler = handlers[key];
+      const handler = handlers[key] ?? (key === feedKey ? emptyFeed : undefined);
       if (handler === undefined) {
         throw new Error(`Unexpected request ${key}`);
       }

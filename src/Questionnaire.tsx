@@ -167,6 +167,7 @@ export default function Questionnaire() {
       <h1 ref={heading} tabIndex={-1}>
         {levelTitles[Math.min(round.level, levelTitles.length - 1)]}
       </h1>
+      {!redo && index === 0 && <p>Tell us what you&apos;re into first, so we can pick items for your home feed.</p>}
       {round.groups.map((group) => (
         <section key={group.parent?.id ?? 'roots'}>
           {group.parent !== null && <h2>{group.parent.name}</h2>}

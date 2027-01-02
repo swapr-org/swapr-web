@@ -1,18 +1,4 @@
-import { Link } from 'react-router';
 import { usePageTitle } from './usePageTitle';
-
-export function HomePage() {
-  usePageTitle('Home');
-  return (
-    <>
-      <h1 tabIndex={-1}>Home</h1>
-      <p>Browse nearby items and trade your own for them.</p>
-      <Link className="inline-link" to="/browse">
-        Browse nearby items
-      </Link>
-    </>
-  );
-}
 
 export function ConfigError() {
   return (

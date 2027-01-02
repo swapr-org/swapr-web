@@ -513,7 +513,7 @@ describe('Signed-in user', () => {
 
     resolveProfile(json(completeProfile));
     expect(await screen.findByRole('heading', { name: 'Home' })).toBeInTheDocument();
-    expect(screen.queryByText('Loading…')).not.toBeInTheDocument();
+    await vi.waitFor(() => expect(screen.queryByText('Loading…')).not.toBeInTheDocument());
   });
 
   it('sees a load failure with a Retry button that loads the profile again', async () => {

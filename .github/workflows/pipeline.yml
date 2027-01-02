@@ -43,6 +43,7 @@ jobs:
       USER_SERVICE_URL: ${{ vars.USER_SERVICE_URL }}
       LISTING_SERVICE_URL: ${{ vars.LISTING_SERVICE_URL }}
       CHAT_SERVICE_URL: ${{ vars.CHAT_SERVICE_URL }}
+      FEED_SERVICE_URL: ${{ vars.FEED_SERVICE_URL }}
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -57,7 +58,8 @@ jobs:
           --arg userServiceUrl "$USER_SERVICE_URL"
           --arg listingServiceUrl "$LISTING_SERVICE_URL"
           --arg chatServiceUrl "$CHAT_SERVICE_URL"
-          '{environment: $environment, supabaseUrl: $supabaseUrl, supabaseAnonKey: $supabaseAnonKey, userServiceUrl: $userServiceUrl, listingServiceUrl: $listingServiceUrl, chatServiceUrl: $chatServiceUrl}'
+          --arg feedServiceUrl "$FEED_SERVICE_URL"
+          '{environment: $environment, supabaseUrl: $supabaseUrl, supabaseAnonKey: $supabaseAnonKey, userServiceUrl: $userServiceUrl, listingServiceUrl: $listingServiceUrl, chatServiceUrl: $chatServiceUrl, feedServiceUrl: $feedServiceUrl}'
           > dist/config.json
       - uses: actions/setup-node@v5
         with:
@@ -71,8 +73,8 @@ jobs:
         run: |
           for attempt in $(seq 1 12); do
             if curl -fsS "https://${PAGES_PROJECT}.pages.dev/config.json" -o deployed.json \
-              && jq -e --arg env "$APP_ENVIRONMENT" --arg url "$SUPABASE_URL" --arg listings "$LISTING_SERVICE_URL" --arg chat "$CHAT_SERVICE_URL" \
-                '.environment == $env and .supabaseUrl == $url and .listingServiceUrl != "" and .listingServiceUrl == $listings and .chatServiceUrl != "" and .chatServiceUrl == $chat' \
+              && jq -e --arg env "$APP_ENVIRONMENT" --arg url "$SUPABASE_URL" --arg listings "$LISTING_SERVICE_URL" --arg chat "$CHAT_SERVICE_URL" --arg feed "$FEED_SERVICE_URL" \
+                '.environment == $env and .supabaseUrl == $url and .listingServiceUrl != "" and .listingServiceUrl == $listings and .chatServiceUrl != "" and .chatServiceUrl == $chat and .feedServiceUrl != "" and .feedServiceUrl == $feed' \
                 deployed.json > /dev/null; then
               echo "Deployed config matches ${APP_ENVIRONMENT}"
               exit 0
@@ -97,6 +99,7 @@ jobs:
       USER_SERVICE_URL: ${{ vars.USER_SERVICE_URL }}
       LISTING_SERVICE_URL: ${{ vars.LISTING_SERVICE_URL }}
       CHAT_SERVICE_URL: ${{ vars.CHAT_SERVICE_URL }}
+      FEED_SERVICE_URL: ${{ vars.FEED_SERVICE_URL }}
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -111,7 +114,8 @@ jobs:
           --arg userServiceUrl "$USER_SERVICE_URL"
           --arg listingServiceUrl "$LISTING_SERVICE_URL"
           --arg chatServiceUrl "$CHAT_SERVICE_URL"
-          '{environment: $environment, supabaseUrl: $supabaseUrl, supabaseAnonKey: $supabaseAnonKey, userServiceUrl: $userServiceUrl, listingServiceUrl: $listingServiceUrl, chatServiceUrl: $chatServiceUrl}'
+          --arg feedServiceUrl "$FEED_SERVICE_URL"
+          '{environment: $environment, supabaseUrl: $supabaseUrl, supabaseAnonKey: $supabaseAnonKey, userServiceUrl: $userServiceUrl, listingServiceUrl: $listingServiceUrl, chatServiceUrl: $chatServiceUrl, feedServiceUrl: $feedServiceUrl}'
           > dist/config.json
       - uses: actions/setup-node@v5
         with:
@@ -125,8 +129,8 @@ jobs:
         run: |
           for attempt in $(seq 1 12); do
             if curl -fsS "https://${PAGES_PROJECT}.pages.dev/config.json" -o deployed.json \
-              && jq -e --arg env "$APP_ENVIRONMENT" --arg url "$SUPABASE_URL" --arg listings "$LISTING_SERVICE_URL" --arg chat "$CHAT_SERVICE_URL" \
-                '.environment == $env and .supabaseUrl == $url and .listingServiceUrl != "" and .listingServiceUrl == $listings and .chatServiceUrl != "" and .chatServiceUrl == $chat' \
+              && jq -e --arg env "$APP_ENVIRONMENT" --arg url "$SUPABASE_URL" --arg listings "$LISTING_SERVICE_URL" --arg chat "$CHAT_SERVICE_URL" --arg feed "$FEED_SERVICE_URL" \
+                '.environment == $env and .supabaseUrl == $url and .listingServiceUrl != "" and .listingServiceUrl == $listings and .chatServiceUrl != "" and .chatServiceUrl == $chat and .feedServiceUrl != "" and .feedServiceUrl == $feed' \
                 deployed.json > /dev/null; then
               echo "Deployed config matches ${APP_ENVIRONMENT}"
               exit 0
