@@ -465,6 +465,27 @@ describe('Dismissing', () => {
     expect(screen.queryByText("Couldn't undo. Try again.")).not.toBeInTheDocument();
   });
 
+  it('names the item whose undo failed beside the Undo of a later dismissal', async () => {
+    const remove = deferred();
+    await open({
+      [dismissal('PUT', bikeId)]: noContent,
+      [dismissal('DELETE', bikeId)]: remove.handler,
+      [dismissal('PUT', lampId)]: noContent,
+    });
+    fireEvent.click(await dismissButton('Road bike'));
+    fireEvent.click(undoButton());
+    await settle();
+    fireEvent.click(await dismissButton('Desk lamp'));
+
+    remove.resolve({}, 500);
+    await settle();
+
+    expect(cardLinks()).toEqual([]);
+    expect(bar()).toHaveTextContent("Couldn't undo dismissing Road bike.");
+    expect(bar()).toHaveTextContent('Dismissed Desk lamp');
+    expect(undoButton()).toHaveFocus();
+  });
+
   it('never brings back a dismissed item with a later page', async () => {
     await open({ [dismissal('PUT', bikeId)]: noContent, [pageKey('c1')]: feed([bikeId]) }, 'c1');
     fireEvent.click(await dismissButton('Road bike'));

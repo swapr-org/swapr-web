@@ -88,8 +88,13 @@ export function useDismissals() {
     try {
       await userService.undoDismiss(id);
     } catch (error) {
-      if (!isUnauthorized(error) && latestId.current === id) {
+      if (isUnauthorized(error)) {
+        return;
+      }
+      if (latestId.current === id) {
         setLatest({ id, title, undoing: false, undoFailed: true });
+      } else {
+        setFailure(`Couldn't undo dismissing ${title}.`);
       }
       return;
     }
