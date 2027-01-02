@@ -31,6 +31,7 @@ const validConfig = {
   userServiceUrl,
   listingServiceUrl: 'https://listing-service-qa.onrender.com',
   chatServiceUrl: 'https://chat-service-qa.onrender.com',
+  feedServiceUrl: 'https://feed-service-qa.onrender.com',
 };
 
 const session: FakeSession = { access_token: 'access-token-1' };
@@ -79,7 +80,8 @@ function stubServer(handlers: Record<string, Handler>) {
         return json(validConfig);
       }
       const key = `${init?.method ?? 'GET'} ${url.replace(userServiceUrl, '')}`;
-      const handler = handlers[key];
+      const feed = `GET ${validConfig.feedServiceUrl}/v1/feed?limit=20`;
+      const handler = handlers[key] ?? (key === feed ? () => json({ items: [], nextCursor: null }) : undefined);
       if (handler === undefined) {
         throw new Error(`Unexpected request ${key}`);
       }
@@ -251,6 +253,34 @@ describe('questionnaire levels', () => {
     expect(await screen.findByRole('heading', { name: 'Beta' })).toBeInTheDocument();
     expect(screen.getAllByRole('button', { pressed: false })).toHaveLength(10);
     expect(screen.getByRole('button', { name: 'Next' })).toBeInTheDocument();
+  });
+});
+
+describe('why the questionnaire comes first', () => {
+  const reason = "Tell us what you're into first, so we can pick items for your home feed.";
+
+  it('is said on the first step only to a user who has not onboarded', async () => {
+    stubServer({ 'GET /v1/users/me': () => json(newUser), 'GET /v1/taxonomy': () => json(taxonomy) });
+    renderAt('/');
+
+    await pick('Garden');
+    expect(screen.getByText(reason)).toBeInTheDocument();
+    await advance();
+
+    expect(await bubble('Tools')).toBeInTheDocument();
+    expect(screen.queryByText(reason)).not.toBeInTheDocument();
+  });
+
+  it('is not said when redoing the questionnaire', async () => {
+    stubServer({
+      'GET /v1/users/me': () => json(completeProfile),
+      'GET /v1/taxonomy': () => json(taxonomy),
+      'GET /v1/users/me/interests': () => json({ categoryIds: [] }),
+    });
+    renderAt('/onboarding');
+
+    expect(await bubble('Books')).toBeInTheDocument();
+    expect(screen.queryByText(reason)).not.toBeInTheDocument();
   });
 });
 

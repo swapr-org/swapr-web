@@ -48,6 +48,8 @@ export function useUserService() {
     getInterests: () => send<{ categoryIds: string[] }>('/v1/users/me/interests'),
     replaceInterests: (categoryIds: string[]) =>
       send<{ categoryIds: string[] }>('/v1/users/me/interests', 'PUT', { categoryIds }),
+    dismiss: (listingId: string) => send<void>(`/v1/users/me/dismissals/${listingId}`, 'PUT'),
+    undoDismiss: (listingId: string) => send<void>(`/v1/users/me/dismissals/${listingId}`, 'DELETE'),
     searchCities: (query: string) => send<City[]>(`/v1/cities?query=${encodeURIComponent(query)}`),
   };
 }

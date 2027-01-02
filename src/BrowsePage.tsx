@@ -1,33 +1,15 @@
-import { useState, type ReactNode } from 'react';
-import { createPortal } from 'react-dom';
+import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
+import Announcement, { LoadedAnnouncement } from './Announcement';
 import CategoryFilter, { categoryPath } from './CategoryFilter';
-import { conditionLabels, distanceText, ListingPhoto } from './listings';
-import { useListingService, type BrowseQuery, type NearbyListing, type NearbyListingPage } from './listingService';
+import { ListingCard } from './listings';
+import { useListingService, type BrowseQuery, type NearbyListingPage } from './listingService';
 import LoadFailed from './LoadFailed';
-import { countText, LoadMore, useLoadMore } from './loadMore';
+import { LoadMore, useLoadMore } from './loadMore';
 import { useLoadedProfile } from './profile';
 import { useLoad } from './useLoad';
 import { usePageTitle } from './usePageTitle';
 import { useUserService } from './userService';
-
-function Announcement({ region, children }: { region: HTMLElement | null; children: ReactNode }) {
-  return region && createPortal(children, region);
-}
-
-function Card({ listing }: { listing: NearbyListing }) {
-  return (
-    <li>
-      <Link className="card" to={`/listings/${listing.id}`}>
-        <ListingPhoto url={listing.coverPhoto?.url} alt={listing.title} />
-        <span className="card-title">{listing.title}</span>
-        <span>{conditionLabels[listing.condition]}</span>
-        <span className="hint">{listing.city.name}</span>
-        <span className="hint">{distanceText(listing.distanceKm)}</span>
-      </Link>
-    </li>
-  );
-}
 
 function Cards({
   query,
@@ -44,17 +26,13 @@ function Cards({
   return (
     <>
       {page.more.status === 'idle' && (
-        <Announcement region={region}>
-          <p className="visually-hidden">
-            {page.more.added === undefined
-              ? countText(first.items.length, false, 'listing')
-              : countText(page.more.added, true, 'listing')}
-          </p>
-        </Announcement>
+        <LoadedAnnouncement region={region} first={first.items.length} added={page.more.added} />
       )}
       <ul className="cards">
         {page.items.map((listing) => (
-          <Card key={listing.id} listing={listing} />
+          <li key={listing.id}>
+            <ListingCard listing={listing} photo={listing.coverPhoto?.url} distanceKm={listing.distanceKm} />
+          </li>
         ))}
       </ul>
       <LoadMore noun="listing" {...page} />
