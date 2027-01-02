@@ -402,12 +402,14 @@ describe('Offer page', () => {
   });
 
   it('shows Loading, then a failure that can be retried', async () => {
+    const failure = deferred();
     let attempts = 0;
-    serveOffer({ [targetKey]: () => (++attempts === 1 ? json({}, 500) : json(target)) });
+    serveOffer({ [targetKey]: () => (++attempts === 1 ? failure.handler() : json(target)) });
     renderAt(`/listings/${targetId}/offer`);
 
     await screen.findByRole('heading', { name: 'Make an offer' });
     expect(screen.getByText('Loading…')).toBeInTheDocument();
+    failure.resolve({}, 500);
     expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't load this listing.");
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
 
@@ -559,14 +561,16 @@ describe('My offers', () => {
   });
 
   it('shows Loading, then a failure that can be retried', async () => {
+    const failure = deferred();
     let attempts = 0;
     serveOffers({
-      [sentKey]: () => (++attempts === 1 ? json({}, 500) : json({ items: [offer()], nextCursor: null })),
+      [sentKey]: () => (++attempts === 1 ? failure.handler() : json({ items: [offer()], nextCursor: null })),
     });
     renderAt('/offers');
 
     await screen.findByRole('heading', { name: 'My offers' });
     expect(screen.getByText('Loading…')).toBeInTheDocument();
+    failure.resolve({}, 500);
     expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't load your offers.");
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
 
