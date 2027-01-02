@@ -10,6 +10,7 @@ export interface AppConfig {
   listingServiceUrl: string;
   chatServiceUrl: string;
   feedServiceUrl: string;
+  tradeServiceUrl: string;
 }
 
 const environments: readonly string[] = ['local', 'qa', 'prod'];
@@ -21,6 +22,7 @@ const keys = [
   'listingServiceUrl',
   'chatServiceUrl',
   'feedServiceUrl',
+  'tradeServiceUrl',
 ] as const;
 
 function isAppConfig(value: unknown): value is AppConfig {
@@ -51,6 +53,7 @@ export async function loadConfig(): Promise<AppConfig> {
     listingServiceUrl: body.listingServiceUrl,
     chatServiceUrl: body.chatServiceUrl,
     feedServiceUrl: body.feedServiceUrl,
+    tradeServiceUrl: body.tradeServiceUrl,
   };
 }
 

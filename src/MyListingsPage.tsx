@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router';
-import { isConflict, isUnauthorized } from './api';
+import { isConflict } from './api';
+import ConfirmDialog from './ConfirmDialog';
 import { ListingPhoto, statusLabels, valueBandLabels } from './listings';
 import { useListingService, type OwnListing, type OwnListingPage } from './listingService';
 import LoadFailed from './LoadFailed';
@@ -11,76 +12,6 @@ import { usePageTitle } from './usePageTitle';
 interface Notice {
   kind: 'status' | 'error';
   text: string;
-}
-
-function WithdrawDialog({ listing, close, withdrawn, conflicted }: {
-  listing: OwnListing;
-  close: () => void;
-  withdrawn: () => void;
-  conflicted: () => void;
-}) {
-  const listingService = useListingService();
-  const dialog = useRef<HTMLDialogElement>(null);
-  const [pending, setPending] = useState(false);
-  const [failed, setFailed] = useState(false);
-
-  useEffect(() => {
-    if (!dialog.current!.open) {
-      dialog.current!.showModal();
-    }
-  }, []);
-
-  async function withdraw() {
-    setPending(true);
-    setFailed(false);
-    try {
-      await listingService.withdraw(listing.id);
-      withdrawn();
-    } catch (error) {
-      if (isConflict(error)) {
-        conflicted();
-      } else if (!isUnauthorized(error)) {
-        setFailed(true);
-        setPending(false);
-      }
-    }
-  }
-
-  return (
-    <dialog
-      ref={dialog}
-      className="dialog"
-      aria-labelledby="withdraw-question"
-      onClose={close}
-      onCancel={(event) => {
-        if (pending) {
-          event.preventDefault();
-        }
-      }}
-    >
-      <p id="withdraw-question">
-        Withdraw &apos;{listing.title}&apos;? Other people will no longer see it, and you can&apos;t undo this.
-      </p>
-      {failed && (
-        <p className="error" role="alert">
-          Couldn&apos;t withdraw this listing. Try again.
-        </p>
-      )}
-      <div className="actions">
-        <button type="button" className="button button-danger" disabled={pending} onClick={() => void withdraw()}>
-          {pending ? 'Withdrawing…' : 'Withdraw listing'}
-        </button>
-        <button
-          type="button"
-          className="button button-secondary"
-          disabled={pending}
-          onClick={() => dialog.current!.close()}
-        >
-          Keep listing
-        </button>
-      </div>
-    </dialog>
-  );
 }
 
 function Row({ listing, askToWithdraw }: { listing: OwnListing; askToWithdraw: () => void }) {
@@ -169,11 +100,17 @@ function Rows({ first, notify, reload }: {
       </p>
       <LoadMore noun="listing" {...page} />
       {asked !== null && (
-        <WithdrawDialog
-          listing={asked}
+        <ConfirmDialog
+          question={`Withdraw '${asked.title}'? Other people will no longer see it, and you can't undo this.`}
+          confirmLabel="Withdraw listing"
+          pendingLabel="Withdrawing…"
+          keepLabel="Keep listing"
+          failureText="Couldn't withdraw this listing. Try again."
+          confirm={() => listingService.withdraw(asked.id)}
+          confirmed={() => withdrawn(asked)}
+          isRefusal={isConflict}
+          refused={conflicted}
           close={() => setAsked(null)}
-          withdrawn={() => withdrawn(asked)}
-          conflicted={conflicted}
         />
       )}
     </>

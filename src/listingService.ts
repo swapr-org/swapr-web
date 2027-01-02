@@ -75,6 +75,11 @@ export interface NearbyListingPage {
   nextCursor: string | null;
 }
 
+export interface AvailableListingPage {
+  items: ListingDetail[];
+  nextCursor: string | null;
+}
+
 export interface Point {
   latitude: number;
   longitude: number;
@@ -120,6 +125,8 @@ export function useListingService() {
         sizeBytes: photo.size,
       }),
     setPhotos: (id: string, photoIds: string[]) => send<OwnListing>(`/v1/listings/${id}/photos`, 'PUT', { photoIds }),
+    availableListings: (userId: string, cursor: string | null = null) =>
+      send<AvailableListingPage>(`/v1/users/${userId}/listings?${parameters({ limit: pageSize, cursor })}`),
     withdraw: (id: string) => send<void>(`/v1/listings/${id}`, 'DELETE'),
     myListings: (cursor: string | null = null) =>
       send<OwnListingPage>(`/v1/listings/me?${parameters({ limit: pageSize, cursor })}`),

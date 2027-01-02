@@ -30,6 +30,7 @@ export default function Shell() {
                       <NavLink to="/">Home</NavLink>
                       <NavLink to="/browse">Browse</NavLink>
                       <NavLink to="/listings">My listings</NavLink>
+                      <NavLink to="/offers">My offers</NavLink>
                       <NavLink to="/inbox">Inbox</NavLink>
                     </>
                   )}

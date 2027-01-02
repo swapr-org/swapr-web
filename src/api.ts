@@ -10,11 +10,13 @@ export type ServiceErrorKind = 'unauthorized' | 'validation' | 'notFound' | 'con
 export class ServiceError extends Error {
   readonly kind: ServiceErrorKind;
   readonly fieldErrors: FieldError[];
+  readonly itemIds: string[];
 
-  constructor(kind: ServiceErrorKind, fieldErrors: FieldError[] = []) {
+  constructor(kind: ServiceErrorKind, fieldErrors: FieldError[] = [], itemIds: string[] = []) {
     super(`service request failed: ${kind}`);
     this.kind = kind;
     this.fieldErrors = fieldErrors;
+    this.itemIds = itemIds;
   }
 }
 
@@ -39,13 +41,14 @@ async function request<T>(baseUrl: string, accessToken: string, path: string, me
   if (response.status === 404) {
     throw new ServiceError('notFound');
   }
-  if (response.status === 409) {
-    throw new ServiceError('conflict');
-  }
   if (response.status === 204) {
     return undefined as T;
   }
   const payload: unknown = await response.json().catch(() => undefined);
+  if (response.status === 409) {
+    const itemIds = (payload as { itemIds?: unknown } | undefined)?.itemIds;
+    throw new ServiceError('conflict', [], Array.isArray(itemIds) ? (itemIds as string[]) : []);
+  }
   if (response.status === 400) {
     const errors = (payload as { errors?: unknown } | undefined)?.errors;
     if (Array.isArray(errors)) {

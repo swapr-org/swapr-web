@@ -97,7 +97,7 @@ function MessageOwner({ listingId }: { listingId: string }) {
 
   return (
     <div className="message-owner">
-      <button type="button" className="button button-primary" disabled={pending} onClick={() => void start()}>
+      <button type="button" className="button button-secondary" disabled={pending} onClick={() => void start()}>
         {pending ? 'Opening…' : 'Message owner'}
       </button>
       {error !== null && (
@@ -122,13 +122,20 @@ function Details({ listing }: { listing: ListingDetail }) {
       {own ? <p className="intro">This is your listing</p> : <p>{distanceText(listing.distanceKm!)}</p>}
       <p className="hint">{listing.city.name}</p>
       <p className="description">{listing.description}</p>
-      {!own && <MessageOwner listingId={listing.id} />}
+      {!own && (
+        <div className="actions">
+          <Link className="button button-primary" to={`/listings/${listing.id}/offer`}>
+            Make an offer
+          </Link>
+          <MessageOwner listingId={listing.id} />
+        </div>
+      )}
       {!own && <Owner id={listing.ownerId} />}
     </article>
   );
 }
 
-function Unavailable() {
+export function ListingUnavailable() {
   usePageTitle('Listing not available');
   return (
     <>
@@ -154,7 +161,7 @@ function Loader({ id }: { id: string }) {
     return <Details listing={listing.data} />;
   }
   if (listing.status === 'failed' && isNotFound(listing.error)) {
-    return <Unavailable />;
+    return <ListingUnavailable />;
   }
   return (
     <Pending>
@@ -169,5 +176,5 @@ function Loader({ id }: { id: string }) {
 
 export default function ListingPage() {
   const id = useParams().id!;
-  return uuid.test(id) ? <Loader key={id} id={id} /> : <Unavailable />;
+  return uuid.test(id) ? <Loader key={id} id={id} /> : <ListingUnavailable />;
 }
