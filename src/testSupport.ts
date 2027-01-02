@@ -8,6 +8,7 @@ export const listingServiceUrl = 'https://listing-service-qa.onrender.com';
 export const chatServiceUrl = 'https://chat-service-qa.onrender.com';
 
 export const feedServiceUrl = 'https://feed-service-qa.onrender.com';
+export const tradeServiceUrl = 'https://trade-service-qa.onrender.com';
 
 export const validConfig = {
   environment: 'qa',
@@ -17,6 +18,7 @@ export const validConfig = {
   listingServiceUrl,
   chatServiceUrl,
   feedServiceUrl,
+  tradeServiceUrl,
 };
 
 export const session = { access_token: 'access-token-1' };

@@ -10,6 +10,8 @@ import Questionnaire from './Questionnaire';
 import ProfilePage from './ProfilePage';
 import BrowsePage from './BrowsePage';
 import ListingPage from './ListingPage';
+import OfferPage from './OfferPage';
+import OffersPage from './OffersPage';
 import MyListingsPage from './MyListingsPage';
 import NewListingPage from './NewListingPage';
 import EditListingPage from './EditListingPage';
@@ -59,6 +61,9 @@ export default function App() {
                         <Route path="listings/new" element={<NewListingPage />} />
                         <Route path="listings/:id/edit" element={<EditListingPage />} />
                         <Route path="listings/:id" element={<ListingPage />} />
+                        <Route path="listings/:id/offer" element={<OfferPage />} />
+                        <Route path="offers" element={<OffersPage key="sent" side="sent" />} />
+                        <Route path="offers/received" element={<OffersPage key="received" side="received" />} />
                         <Route path="inbox" element={<InboxPage />} />
                         <Route path="inbox/:id" element={<ConversationPage />} />
                         <Route path="*" element={<NotFoundPage />} />

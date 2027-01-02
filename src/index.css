@@ -786,3 +786,131 @@ a.about:active {
 .message-body {
   white-space: pre-wrap;
 }
+
+.tabs {
+  display: flex;
+  gap: var(--space-4);
+}
+
+.tabs a {
+  display: inline-flex;
+  align-items: center;
+  min-width: var(--control-height);
+  min-height: var(--control-height);
+}
+
+.tabs a:hover {
+  color: var(--color-accent-hover);
+}
+
+.tabs a.active {
+  font-weight: 600;
+  text-decoration-thickness: 3px;
+}
+
+.choice-group {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow-wrap: anywhere;
+}
+
+.choice-group legend {
+  padding: 0;
+  font-size: var(--font-ml);
+  font-weight: 600;
+}
+
+.choice-group .load-failed,
+.choice-group .button {
+  margin-top: var(--space-2);
+}
+
+.choices {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: 0;
+  list-style: none;
+}
+
+.choice {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-surface);
+}
+
+label.choice {
+  cursor: pointer;
+}
+
+label.choice:hover {
+  border-color: var(--color-accent);
+}
+
+label.choice:active {
+  background-color: var(--color-bg);
+}
+
+label.choice:has(input:disabled) {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.choice input {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  accent-color: var(--color-accent);
+}
+
+.choice > .photo {
+  flex: none;
+  width: 5rem;
+}
+
+.choice-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.offer {
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.offer p {
+  margin: 0;
+}
+
+.offer-side {
+  margin: 0 0 var(--space-1);
+  font-size: var(--font-sm);
+}
+
+.offer-items {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.offer-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--control-height);
+}
+
+.offer-item > .photo {
+  flex: none;
+  width: 5rem;
+}

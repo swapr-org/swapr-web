@@ -5,5 +5,6 @@
   "userServiceUrl": "http://localhost:8081",
   "listingServiceUrl": "http://localhost:8082",
   "chatServiceUrl": "http://localhost:8084",
-  "feedServiceUrl": "http://localhost:8085"
+  "feedServiceUrl": "http://localhost:8085",
+  "tradeServiceUrl": "http://localhost:8083"
 }

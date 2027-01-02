@@ -32,6 +32,7 @@ const validConfig = {
   listingServiceUrl: 'https://listing-service-qa.onrender.com',
   chatServiceUrl: 'https://chat-service-qa.onrender.com',
   feedServiceUrl: 'https://feed-service-qa.onrender.com',
+  tradeServiceUrl: 'https://trade-service-qa.onrender.com',
 };
 
 const session: FakeSession = { access_token: 'access-token-1' };
