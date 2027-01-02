@@ -48,11 +48,11 @@ function Chat({ conversation, initial }: { conversation: Conversation; initial: 
         {name}
       </h1>
       {isGone(listing) ? (
-        <div className="about">
+        <div className="listing-row">
           <ListingSummary listing={listing} />
         </div>
       ) : (
-        <Link className="about" to={`/listings/${conversation.listingId}`}>
+        <Link className="listing-row" to={`/listings/${conversation.listingId}`}>
           <ListingSummary listing={listing} />
         </Link>
       )}

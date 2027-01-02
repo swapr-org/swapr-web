@@ -572,11 +572,14 @@ a.card:active {
   margin-block: 0;
 }
 
-.photos-field {
+.plain-fieldset {
   min-width: 0;
   margin: 0;
   padding: 0;
   border: 0;
+}
+
+.photos-field {
   align-items: flex-start;
 }
 
@@ -718,7 +721,7 @@ a.card:active {
   margin-bottom: 0;
 }
 
-.about {
+.listing-row {
   display: flex;
   align-items: center;
   gap: var(--space-3);
@@ -726,15 +729,16 @@ a.card:active {
   color: inherit;
 }
 
-a.about:hover {
+a.listing-row:hover {
   color: var(--color-accent);
 }
 
-a.about:active {
+a.listing-row:active {
   color: var(--color-accent-hover);
 }
 
-.about > .photo {
+.listing-row > .photo,
+.choice > .photo {
   flex: none;
   width: 5rem;
 }
@@ -803,16 +807,16 @@ a.about:active {
   color: var(--color-accent-hover);
 }
 
+.tabs a:active {
+  color: var(--color-text);
+}
+
 .tabs a.active {
   font-weight: 600;
   text-decoration-thickness: 3px;
 }
 
 .choice-group {
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
   overflow-wrap: anywhere;
 }
 
@@ -869,11 +873,6 @@ label.choice:has(input:disabled) {
   accent-color: var(--color-accent);
 }
 
-.choice > .photo {
-  flex: none;
-  width: 5rem;
-}
-
 .choice-text {
   display: flex;
   flex-direction: column;
@@ -901,16 +900,4 @@ label.choice:has(input:disabled) {
   margin: 0;
   padding: 0;
   list-style: none;
-}
-
-.offer-item {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  min-height: var(--control-height);
-}
-
-.offer-item > .photo {
-  flex: none;
-  width: 5rem;
 }

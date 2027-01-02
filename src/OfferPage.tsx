@@ -174,7 +174,7 @@ function OfferForm({ target }: { target: ListingDetail }) {
 
   return (
     <div className="form">
-      <fieldset className="choice-group" aria-describedby={describedBy(unchosen && 'unchosen')}>
+      <fieldset className="plain-fieldset choice-group" aria-describedby={describedBy(unchosen && 'unchosen')}>
         <legend>Your items</legend>
         <p className="hint">Choose 1 to {itemLimit}</p>
         <p className="hint" aria-live="polite">
@@ -210,7 +210,7 @@ function OfferForm({ target }: { target: ListingDetail }) {
           />
         )}
       </fieldset>
-      <fieldset className="choice-group">
+      <fieldset className="plain-fieldset choice-group">
         <legend>Items you&apos;re asking for</legend>
         <p className="hint" aria-live="polite">
           {additional.size + 1} of {itemLimit} chosen

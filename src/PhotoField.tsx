@@ -101,7 +101,7 @@ export default function PhotoField({ photos, error, disabled, onChange, onAdding
   }
 
   return (
-    <fieldset className="field photos-field">
+    <fieldset className="field plain-fieldset photos-field">
       <legend>Photos</legend>
       <p id="photos-hint" className="hint">
         1 to {maxPhotos} photos

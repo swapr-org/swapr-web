@@ -50,11 +50,11 @@ type Listings = ReadonlyMap<string, Lookup<ListingDetail>>;
 
 function Item({ id, listing }: { id: string; listing: Lookup<ListingDetail> | undefined }) {
   if (listing === undefined) {
-    return <span className="offer-item">Loading…</span>;
+    return <span className="listing-row">Loading…</span>;
   }
   if (isGone(listing)) {
     return (
-      <span className="offer-item">
+      <span className="listing-row">
         <ListingPhoto url={undefined} alt="" />
         <span>No longer available</span>
       </span>
@@ -63,7 +63,7 @@ function Item({ id, listing }: { id: string; listing: Lookup<ListingDetail> | un
   const loaded = listing.status === 'loaded' ? listing.data : undefined;
   const title = loaded?.title ?? "Couldn't load listing";
   return (
-    <Link className="offer-item" to={`/listings/${id}`} aria-label={title}>
+    <Link className="listing-row" to={`/listings/${id}`} aria-label={title}>
       <ListingPhoto url={loaded?.photos[0]?.url} alt="" />
       <span>{title}</span>
     </Link>
